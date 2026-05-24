@@ -63,3 +63,8 @@ pub const HC4017_MIN_RESET_PULSE_NS: TimeNs = 15;
 pub const HC4017_CKEN_SETUP_NS: TimeNs = 10;
 pub const HC4017_CKEN_HOLD_NS: TimeNs = 15;
 pub const HC4017_RESET_REMOVAL_NS: TimeNs = 15;
+
+// ---------- 74HC157 (siehe chips/hc157.rs) ----------
+pub const HC157_DATA_TO_Y_NS: TimeNs = 11;
+pub const HC157_ENABLE_TO_Y_NS: TimeNs = 11;
+pub const HC157_SELECT_TO_Y_NS: TimeNs = 12;

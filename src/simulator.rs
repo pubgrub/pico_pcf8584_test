@@ -1,12 +1,12 @@
 #![allow(dead_code)]
 
 use crate::{
-    chips::{Hc393Section, Hc4017, Hc74},
+    chips::{Hc157, Hc393Section, Hc4017, Hc74},
     gates::Gate,
     types::{
-        Counter393Id, Counter4017Id, Event, FfId, GateId,
+        Counter393Id, Counter4017Id, Event, FfId, GateId, Mux157Id,
         LogicLevel, MAX_EVENTS, MAX_FANOUT, MAX_FFS, MAX_GATES,
-        MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_4017,
+        MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_4017, MAX_157,
         PinId, PinState, SimError, TimeNs,
     },
 };
@@ -27,6 +27,8 @@ pub struct Simulator {
     counter393_fanout: [Vec<Counter393Id, MAX_FANOUT>; MAX_PINS],
     counters4017: Vec<Hc4017, MAX_4017>,
     counter4017_fanout: [Vec<Counter4017Id, MAX_FANOUT>; MAX_PINS],
+    muxes157: Vec<Hc157, MAX_157>,
+    mux157_fanout: [Vec<Mux157Id, MAX_FANOUT>; MAX_PINS],
 }
 
 impl Simulator {
@@ -44,6 +46,8 @@ impl Simulator {
             counter393_fanout: [const { Vec::new() }; MAX_PINS],
             counters4017: Vec::new(),
             counter4017_fanout: [const { Vec::new() }; MAX_PINS],
+            muxes157: Vec::new(),
+            mux157_fanout: [const { Vec::new() }; MAX_PINS],
         }
     }
 
@@ -184,6 +188,12 @@ impl Simulator {
         for idx in 0..counter4017_count {
             let counter_id = self.counter4017_fanout[pin][idx];
             self.evaluate_hc4017(counter_id)?;
+        }
+
+        let mux157_count = self.mux157_fanout[pin].len();
+        for idx in 0..mux157_count {
+            let mux_id = self.mux157_fanout[pin][idx];
+            self.evaluate_hc157(mux_id)?;
         }
 
         Ok(())
@@ -489,4 +499,77 @@ impl Simulator {
 
         Ok(())
     }
+
+    pub fn add_hc157(&mut self, mux: Hc157) -> Result<Mux157Id, SimError> {
+        if mux.enable_n >= MAX_PINS || mux.select >= MAX_PINS {
+            return Err(SimError::InvalidPin);
+        }
+
+        for idx in 0..4 {
+            if mux.a[idx] >= MAX_PINS || mux.b[idx] >= MAX_PINS || mux.y[idx] >= MAX_PINS {
+                return Err(SimError::InvalidPin);
+            }
+        }
+
+        let id = self.muxes157.len();
+        self.muxes157.push(mux).map_err(|_| SimError::Mux157ListFull)?;
+
+        self.mux157_fanout[self.muxes157[id].enable_n]
+            .push(id)
+            .map_err(|_| SimError::FanoutFull)?;
+
+        self.mux157_fanout[self.muxes157[id].select]
+            .push(id)
+            .map_err(|_| SimError::FanoutFull)?;
+
+        for idx in 0..4 {
+            self.mux157_fanout[self.muxes157[id].a[idx]]
+                .push(id)
+                .map_err(|_| SimError::FanoutFull)?;
+
+            self.mux157_fanout[self.muxes157[id].b[idx]]
+                .push(id)
+                .map_err(|_| SimError::FanoutFull)?;
+        }
+
+        Ok(id)
+    }
+
+    pub fn initialize_157(&mut self) -> Result<(), SimError> {
+        for id in 0..self.muxes157.len() {
+            self.evaluate_hc157(id)?;
+        }
+        Ok(())
+    }
+
+    fn evaluate_hc157(&mut self, id: Mux157Id) -> Result<(), SimError> {
+        let mux = self.muxes157[id];
+
+        let enable_n = self.pin(mux.enable_n);
+        let select = self.pin(mux.select);
+
+        for idx in 0..4 {
+            let old_y = self.pin(mux.y[idx]);
+
+            let (new_y, delay_ns) = if enable_n == LogicLevel::High {
+                (LogicLevel::Low, mux.enable_to_y_ns)
+            } else {
+                let selected = if select == LogicLevel::Low {
+                    self.pin(mux.a[idx])
+                } else {
+                    self.pin(mux.b[idx])
+                };
+
+                let delay = mux.data_to_y_ns.max(mux.select_to_y_ns);
+                (selected, delay)
+            };
+
+            if new_y != old_y {
+                self.schedule_rel(delay_ns, mux.y[idx], new_y)?;
+            }
+        }
+
+        Ok(())
+    }
+
 }

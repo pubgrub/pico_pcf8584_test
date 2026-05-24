@@ -12,6 +12,7 @@ pub type GateId = usize;
 pub type FfId = usize;
 pub type Counter393Id = usize;
 pub type Counter4017Id = usize;
+pub type Mux157Id = usize;
 
 pub const MAX_PINS: usize = 64;
 pub const MAX_GATES: usize = 32;
@@ -21,6 +22,7 @@ pub const MAX_GATE_INPUTS: usize = 4;
 pub const MAX_FFS: usize = 8;
 pub const MAX_393: usize = 4;
 pub const MAX_4017: usize = 4;
+pub const MAX_157: usize = 4;
 
 // Logic Level
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,4 +103,5 @@ pub enum SimError {
     InvalidPin,
     CounterListFull,
     Counter4017ListFull,
+    Mux157ListFull,
 }
