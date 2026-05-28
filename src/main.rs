@@ -16,6 +16,7 @@ use types::*;
 
 mod gates;
 mod chips;
+mod chip;
 
 mod simulator;
 use simulator::*;

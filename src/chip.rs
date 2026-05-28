@@ -1,0 +1,73 @@
+#![allow(dead_code)]
+
+//! `Chip` trait and `AnyChip` enum — the abstraction the simulator uses
+//! to talk to every kind of simulated chip without knowing its concrete
+//! type.
+//!
+//! This file deliberately contains only the type definitions. `impl Chip`
+//! blocks for individual chips live in their own files under `chips/` and
+//! `gates/`. `Simulator` will implement `ChipContext` so chips can read
+//! pin levels and schedule edges without depending on the engine type.
+
+use crate::chips::{Hc157, Hc393Section, Hc4017, Hc74};
+use crate::gates::Gate;
+use crate::types::{LogicLevel, PinId, SimError, TimeNs};
+
+/// Subset of `Simulator` capabilities a chip needs during event handling.
+///
+/// Chips depend on this trait, not on `Simulator` directly — that is the
+/// dependency inversion that lets the engine stop knowing chip types.
+pub trait ChipContext {
+    fn pin(&self, id: PinId) -> LogicLevel;
+    fn now(&self) -> TimeNs;
+    fn schedule_abs(
+        &mut self,
+        time: TimeNs,
+        pin: PinId,
+        value: LogicLevel,
+    ) -> Result<(), SimError>;
+    fn schedule_rel(
+        &mut self,
+        delay_ns: TimeNs,
+        pin: PinId,
+        value: LogicLevel,
+    ) -> Result<(), SimError>;
+}
+
+/// A simulated chip. The engine calls `on_event` whenever any net the
+/// chip is subscribed to changes level. The chip reads input pins via
+/// `ctx`, schedules output edges via `ctx`, and updates its own internal
+/// state through `&mut self`.
+pub trait Chip {
+    /// React to a net-level change. `pin` is the net that just changed;
+    /// the chip may filter for ones it actually cares about.
+    fn on_event(
+        &mut self,
+        pin: PinId,
+        ctx: &mut dyn ChipContext,
+    ) -> Result<(), SimError>;
+
+    /// One-time initialization after wiring, before the event loop runs.
+    /// Default is no-op so pure-combinational chips do not need to
+    /// implement it.
+    fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
+        let _ = ctx;
+        Ok(())
+    }
+}
+
+/// Enum-dispatch wrapper. `Simulator` stores a single
+/// `Vec<AnyChip, MAX_CHIPS>` once migration is complete; adding a new
+/// chip is one new variant here plus its own `impl Chip` block.
+///
+/// `#[allow(dead_code)]` at the file level keeps this compiling while
+/// the variants are not yet constructed anywhere. Removed in a later
+/// step when `Simulator` starts using `AnyChip`.
+#[derive(Clone, Copy, Debug)]
+pub enum AnyChip {
+    Hc74(Hc74),
+    Hc393(Hc393Section),
+    Hc4017(Hc4017),
+    Hc157(Hc157),
+    Gate(Gate),
+}
