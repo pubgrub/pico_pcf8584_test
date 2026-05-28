@@ -7,3 +7,4 @@
 002 add-migration-md-skeleton
 003 move-logiclevel-default-to-types
 004 move-hc393-timing-into-chip
+005 relocate-hc393-timing-constants
