@@ -24,7 +24,3 @@ pub const HC_DEFAULT_SLOW_GATE_NS: TimeNs = 15;
 pub const HC_DEFAULT_SEQ_NS: TimeNs = 16;
 pub const MEMORY_DEFAULT_ACC_NS: TimeNs = 100;
 
-// ---------- 74HC157 (siehe chips/hc157.rs) ----------
-pub const HC157_DATA_TO_Y_NS: TimeNs = 11;
-pub const HC157_ENABLE_TO_Y_NS: TimeNs = 11;
-pub const HC157_SELECT_TO_Y_NS: TimeNs = 12;
