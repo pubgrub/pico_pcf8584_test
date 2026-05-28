@@ -23,6 +23,7 @@ pub const MAX_FFS: usize = 8;
 pub const MAX_393: usize = 4;
 pub const MAX_4017: usize = 4;
 pub const MAX_157: usize = 4;
+pub const MAX_CHIPS: usize = 32;
 
 // Logic Level
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

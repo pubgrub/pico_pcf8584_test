@@ -1,11 +1,12 @@
 #![allow(dead_code)]
 
 use crate::{
+    chip::{AnyChip, ChipContext},
     chips::{Hc157, Hc393Section, Hc4017, Hc74},
     gates::Gate,
     types::{
         Counter393Id, Counter4017Id, Event, FfId, GateId, Mux157Id,
-        LogicLevel, MAX_EVENTS, MAX_FANOUT, MAX_FFS, MAX_GATES,
+        LogicLevel, MAX_CHIPS, MAX_EVENTS, MAX_FANOUT, MAX_FFS, MAX_GATES,
         MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_4017, MAX_157,
         PinId, PinState, SimError, TimeNs,
     },
@@ -29,6 +30,11 @@ pub struct Simulator {
     counter4017_fanout: [Vec<Counter4017Id, MAX_FANOUT>; MAX_PINS],
     muxes157: Vec<Hc157, MAX_157>,
     mux157_fanout: [Vec<Mux157Id, MAX_FANOUT>; MAX_PINS],
+
+    /// Trait-based chip storage. Populated alongside the typed Vecs above
+    /// during the Step 3 migration; the engine will switch dispatch to
+    /// this once every chip type implements `Chip`.
+    pub(crate) chips: Vec<AnyChip, MAX_CHIPS>,
 }
 
 impl Simulator {
@@ -48,6 +54,7 @@ impl Simulator {
             counter4017_fanout: [const { Vec::new() }; MAX_PINS],
             muxes157: Vec::new(),
             mux157_fanout: [const { Vec::new() }; MAX_PINS],
+            chips: Vec::new(),
         }
     }
 
