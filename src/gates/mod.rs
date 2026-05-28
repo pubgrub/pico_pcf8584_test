@@ -2,6 +2,18 @@
 
 use crate::{LogicLevel, MAX_GATE_INPUTS, TimeNs};
 
+// ---- Gate propagation delays (per-kind; typical 74HC at ~5 V) ----
+// `DELAY_WIRE_NS` is the minimum scheduling delta — keep it nonzero so the
+// engine never collapses simultaneous events into a single tick.
+pub const DELAY_WIRE_NS: TimeNs = 1;
+pub const DELAY_NOT_NS: TimeNs = 8;
+pub const DELAY_AND2_NS: TimeNs = 10;
+pub const DELAY_OR2_NS: TimeNs = 10;
+pub const DELAY_NAND2_NS: TimeNs = 10;
+pub const DELAY_NAND4_NS: TimeNs = 10;
+pub const DELAY_NOR2_NS: TimeNs = 10;
+pub const DELAY_XOR2_NS: TimeNs = 12;
+
 /// Art des Gatters
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GateKind {

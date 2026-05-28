@@ -7,16 +7,6 @@ use crate::TimeNs;
 // Annahme: typische 74HC-Werte bei ca. 5 V
 // ============================================================
 
-// ---------- Allgemeine Gatter ----------
-pub const DELAY_WIRE_NS: TimeNs = 1;
-pub const DELAY_NOT_NS: TimeNs = 8;
-pub const DELAY_AND2_NS: TimeNs = 10;
-pub const DELAY_OR2_NS: TimeNs = 10;
-pub const DELAY_NAND2_NS: TimeNs = 10;
-pub const DELAY_NAND4_NS: TimeNs = 10;
-pub const DELAY_NOR2_NS: TimeNs = 10;
-pub const DELAY_XOR2_NS: TimeNs = 12;
-
 // ---------- ROM ----------
 pub const ROM_T_ACC_NS: TimeNs = 100;
 pub const ROM_T_OE_NS: TimeNs = 100;
