@@ -19,3 +19,5 @@
 014 actually-add-chipcontext-impl
 015 actually-impl-chip-for-hc393  # the 011 commit only landed imports; real impl is here
 016 remove-duplicate-hc157-constants-from-timing  # 008 left duplicates in both files
+017 impl-chip-for-hc74
+018 impl-chip-for-hc157

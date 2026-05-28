@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 
-use crate::{PinId, TimeNs};
+use crate::chip::{Chip, ChipContext};
+use crate::types::SimError;
+use crate::{LogicLevel, PinId, TimeNs};
 
 // ---- 74HC157 timing (datasheet-derived) ----
 pub const HC157_DATA_TO_Y_NS: TimeNs = 11;
@@ -42,5 +44,43 @@ impl Hc157 {
             enable_to_y_ns,
             select_to_y_ns,
         }
+    }
+}
+
+impl Chip for Hc157 {
+    fn on_event(
+        &mut self,
+        _pin: PinId,
+        ctx: &mut dyn ChipContext,
+    ) -> Result<(), SimError> {
+        let enable_n = ctx.pin(self.enable_n);
+        let select = ctx.pin(self.select);
+
+        for idx in 0..4 {
+            let old_y = ctx.pin(self.y[idx]);
+
+            let (new_y, delay_ns) = if enable_n == LogicLevel::High {
+                (LogicLevel::Low, self.enable_to_y_ns)
+            } else {
+                let selected = if select == LogicLevel::Low {
+                    ctx.pin(self.a[idx])
+                } else {
+                    ctx.pin(self.b[idx])
+                };
+
+                let delay = self.data_to_y_ns.max(self.select_to_y_ns);
+                (selected, delay)
+            };
+
+            if new_y != old_y {
+                ctx.schedule_rel(delay_ns, self.y[idx], new_y)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
+        self.on_event(0, ctx)
     }
 }
