@@ -28,14 +28,6 @@ pub const HC74_SETUP_D_TO_CLK_NS: TimeNs = 15;
 pub const HC74_HOLD_D_TO_CLK_NS: TimeNs = 3;
 pub const HC74_RECOVERY_ASYNC_TO_CLK_NS: TimeNs = 8;
 
-// ---------- 74HC393 ----------
-pub const HC393_CLK_TO_Q0_NS: TimeNs = 12;
-pub const HC393_RIPPLE_STAGE_NS: TimeNs = 12;
-pub const HC393_RESET_TO_Q_NS: TimeNs = 11;
-pub const HC393_MIN_CLOCK_PULSE_NS: TimeNs = 16;
-pub const HC393_MIN_RESET_PULSE_NS: TimeNs = 16;
-pub const HC393_RECOVERY_RESET_TO_CLK_NS: TimeNs = 9;
-
 // ---------- ROM ----------
 pub const ROM_T_ACC_NS: TimeNs = 100;
 pub const ROM_T_OE_NS: TimeNs = 100;
