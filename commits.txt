@@ -5,3 +5,4 @@
 
 001 add-commits-txt
 002 add-migration-md-skeleton
+003 move-logiclevel-default-to-types
