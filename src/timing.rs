@@ -17,17 +17,6 @@ pub const DELAY_NAND4_NS: TimeNs = 10;
 pub const DELAY_NOR2_NS: TimeNs = 10;
 pub const DELAY_XOR2_NS: TimeNs = 12;
 
-// ---------- 74HC74 ----------
-pub const HC74_CLK_TO_Q_NS: TimeNs = 14;
-pub const HC74_PRE_TO_Q_NS: TimeNs = 15;
-pub const HC74_CLR_TO_Q_NS: TimeNs = 16;
-pub const HC74_ASYNC_TO_Q_NS: TimeNs = 16;
-pub const HC74_MIN_CLOCK_PULSE_NS: TimeNs = 20;
-pub const HC74_MIN_ASYNC_PULSE_NS: TimeNs = 20;
-pub const HC74_SETUP_D_TO_CLK_NS: TimeNs = 15;
-pub const HC74_HOLD_D_TO_CLK_NS: TimeNs = 3;
-pub const HC74_RECOVERY_ASYNC_TO_CLK_NS: TimeNs = 8;
-
 // ---------- ROM ----------
 pub const ROM_T_ACC_NS: TimeNs = 100;
 pub const ROM_T_OE_NS: TimeNs = 100;
