@@ -6,3 +6,4 @@
 001 add-commits-txt
 002 add-migration-md-skeleton
 003 move-logiclevel-default-to-types
+004 move-hc393-timing-into-chip
