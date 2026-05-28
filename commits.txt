@@ -1,0 +1,6 @@
+# Refactor commits log
+# Format: <NNN> <short-descriptive-name>
+# Numbers are zero-padded and monotonically increasing.
+# QUESTIONS: blocks pause the refactor pending project-owner answers.
+
+001 add-commits-txt
