@@ -71,3 +71,31 @@ pub enum AnyChip {
     Hc157(Hc157),
     Gate(Gate),
 }
+
+impl Chip for AnyChip {
+    #[inline]
+    fn on_event(
+        &mut self,
+        pin: PinId,
+        ctx: &mut dyn ChipContext,
+    ) -> Result<(), SimError> {
+        match self {
+            Self::Hc74(chip) => chip.on_event(pin, ctx),
+            Self::Hc393(chip) => chip.on_event(pin, ctx),
+            Self::Hc4017(chip) => chip.on_event(pin, ctx),
+            Self::Hc157(chip) => chip.on_event(pin, ctx),
+            Self::Gate(chip) => chip.on_event(pin, ctx),
+        }
+    }
+
+    #[inline]
+    fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
+        match self {
+            Self::Hc74(chip) => chip.initialize(ctx),
+            Self::Hc393(chip) => chip.initialize(ctx),
+            Self::Hc4017(chip) => chip.initialize(ctx),
+            Self::Hc157(chip) => chip.initialize(ctx),
+            Self::Gate(chip) => chip.initialize(ctx),
+        }
+    }
+}
