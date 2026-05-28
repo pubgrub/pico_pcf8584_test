@@ -4,3 +4,4 @@
 # QUESTIONS: blocks pause the refactor pending project-owner answers.
 
 001 add-commits-txt
+002 add-migration-md-skeleton
