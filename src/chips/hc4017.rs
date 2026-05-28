@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+use crate::chip::{Chip, ChipContext};
+use crate::types::SimError;
 use crate::{LogicLevel, PinId, TimeNs};
 
 // ---- 74HC4017 timing (datasheet-derived) ----
@@ -56,5 +58,84 @@ impl Hc4017 {
             last_clk: LogicLevel::Low,
             state: 0,
         }
+    }
+
+    fn force_4017_outputs(&self, ctx: &mut dyn ChipContext, state: u8) -> Result<(), SimError> {
+        for idx in 0..10 {
+            let level = if idx as u8 == state {
+                LogicLevel::High
+            } else {
+                LogicLevel::Low
+            };
+            ctx.schedule_rel(self.reset_to_q_ns, self.q[idx], level)?;
+        }
+
+        let cout_level = if state < 5 {
+            LogicLevel::Low
+        } else {
+            LogicLevel::High
+        };
+        ctx.schedule_rel(self.reset_to_cout_ns, self.cout, cout_level)?;
+
+        Ok(())
+    }
+
+    fn step_4017_outputs(&self, ctx: &mut dyn ChipContext, old_state: u8, new_state: u8) -> Result<(), SimError> {
+        ctx.schedule_rel(self.clk_to_q_ns, self.q[old_state as usize], LogicLevel::Low)?;
+        ctx.schedule_rel(self.clk_to_q_ns, self.q[new_state as usize], LogicLevel::High)?;
+
+        let old_cout = if old_state < 5 { LogicLevel::Low } else { LogicLevel::High };
+        let new_cout = if new_state < 5 { LogicLevel::Low } else { LogicLevel::High };
+
+        if old_cout != new_cout {
+            ctx.schedule_rel(self.clk_to_cout_ns, self.cout, new_cout)?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Chip for Hc4017 {
+    fn on_event(
+        &mut self,
+        _pin: PinId,
+        ctx: &mut dyn ChipContext,
+    ) -> Result<(), SimError> {
+        let clk = ctx.pin(self.clk);
+        let cken = ctx.pin(self.cken);
+        let mr = ctx.pin(self.mr);
+
+        if mr == LogicLevel::High {
+            self.state = 0;
+            self.last_clk = clk;
+            self.force_4017_outputs(ctx, 0)?;
+            return Ok(());
+        }
+
+        let rising_edge = self.last_clk == LogicLevel::Low && clk == LogicLevel::High;
+        self.last_clk = clk;
+
+        if !rising_edge {
+            return Ok(());
+        }
+
+        if cken == LogicLevel::High {
+            return Ok(());
+        }
+
+        let old_state = self.state;
+        let new_state = if old_state >= 9 { 0 } else { old_state + 1 };
+
+        self.state = new_state;
+        self.step_4017_outputs(ctx, old_state, new_state)?;
+
+        Ok(())
+    }
+
+    fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
+        self.force_4017_outputs(ctx, 0)?;
+        self.last_clk = ctx.pin(self.clk);
+        self.state = 0;
+        Ok(())
     }
 }
