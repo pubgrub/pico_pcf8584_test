@@ -10,3 +10,4 @@
 005 relocate-hc393-timing-constants
 006 relocate-hc74-timing-constants
 007 relocate-hc4017-timing-constants
+008 relocate-hc157-timing-constants
