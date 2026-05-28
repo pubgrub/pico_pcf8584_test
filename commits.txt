@@ -15,4 +15,5 @@
 010 add-chip-trait-scaffolding
 011 impl-chip-for-hc393
 012 add-anychip-storage-and-chipcontext-impl  # NOTE: only storage actually landed; ChipContext impl missing
-013 add-missing-chipcontext-impl
+013 add-missing-chipcontext-impl  # NOTE: log-only, no code landed; real impl is in 014
+014 actually-add-chipcontext-impl
