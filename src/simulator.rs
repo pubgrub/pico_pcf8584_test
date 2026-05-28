@@ -1,11 +1,11 @@
 #![allow(dead_code)]
 
 use crate::{
-    chip::{AnyChip, ChipContext},
+    chip::{AnyChip, Chip, ChipContext},
     chips::{Hc157, Hc393Section, Hc4017, Hc74},
     gates::Gate,
     types::{
-        Counter393Id, Counter4017Id, Event, FfId, GateId, Mux157Id,
+        ChipId, Counter393Id, Counter4017Id, Event, FfId, GateId, Mux157Id,
         LogicLevel, MAX_CHIPS, MAX_EVENTS, MAX_FANOUT, MAX_FFS, MAX_GATES,
         MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_4017, MAX_157,
         PinId, PinState, SimError, TimeNs,
@@ -35,6 +35,7 @@ pub struct Simulator {
     /// during the Step 3 migration; the engine will switch dispatch to
     /// this once every chip type implements `Chip`.
     pub(crate) chips: Vec<AnyChip, MAX_CHIPS>,
+    chip_fanout: [Vec<ChipId, MAX_FANOUT>; MAX_PINS],
 }
 
 impl Simulator {
@@ -55,6 +56,7 @@ impl Simulator {
             muxes157: Vec::new(),
             mux157_fanout: [const { Vec::new() }; MAX_PINS],
             chips: Vec::new(),
+            chip_fanout: [const { Vec::new() }; MAX_PINS],
         }
     }
 
@@ -168,10 +170,23 @@ impl Simulator {
         Ok(())
     }
 
+    fn evaluate_chip(&mut self, chip_id: ChipId, pin: PinId) -> Result<(), SimError> {
+        let mut chip = self.chips[chip_id];
+        chip.on_event(pin, self)?;
+        self.chips[chip_id] = chip;
+        Ok(())
+    }
+
     fn apply_event(&mut self, pin: PinId, value: LogicLevel) -> Result<(), SimError> {
         let state = &mut self.pins[pin];
         state.previous = state.current;
         state.current = value;
+
+        let any_chip_count = self.chip_fanout[pin].len();
+        for idx in 0..any_chip_count {
+            let chip_id = self.chip_fanout[pin][idx];
+            self.evaluate_chip(chip_id, pin)?;
+        }
 
         let dependent_count = self.fanout[pin].len();
         for idx in 0..dependent_count {
