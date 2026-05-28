@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 
+use crate::chip::{Chip, ChipContext};
 use crate::{LogicLevel, MAX_GATE_INPUTS, TimeNs};
+use crate::types::SimError;
 
 // ---- Gate propagation delays (per-kind; typical 74HC at ~5 V) ----
 // `DELAY_WIRE_NS` is the minimum scheduling delta — keep it nonzero so the
@@ -90,5 +92,32 @@ impl Gate {
             input_count: 4,
             output,
         }
+    }
+}
+
+impl Chip for Gate {
+    fn on_event(
+        &mut self,
+        _pin: crate::PinId,
+        ctx: &mut dyn ChipContext,
+    ) -> Result<(), SimError> {
+        let mut input_values = [LogicLevel::Low; MAX_GATE_INPUTS];
+
+        for idx in 0..self.input_count {
+            input_values[idx] = ctx.pin(self.inputs[idx]);
+        }
+
+        let new_value = self.kind.eval(&input_values[..self.input_count]);
+        let old_value = ctx.pin(self.output);
+
+        if new_value != old_value {
+            ctx.schedule_rel(self.delay_ns, self.output, new_value)?;
+        }
+
+        Ok(())
+    }
+
+    fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
+        self.on_event(0, ctx)
     }
 }

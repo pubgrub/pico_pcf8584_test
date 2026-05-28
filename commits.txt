@@ -22,3 +22,4 @@
 017 impl-chip-for-hc74
 018 impl-chip-for-hc157
 019 impl-chip-for-hc4017
+020 impl-chip-for-gate
