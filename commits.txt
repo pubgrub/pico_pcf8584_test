@@ -8,3 +8,4 @@
 003 move-logiclevel-default-to-types
 004 move-hc393-timing-into-chip
 005 relocate-hc393-timing-constants
+006 relocate-hc74-timing-constants
