@@ -14,4 +14,5 @@
 009 relocate-gate-delay-constants
 010 add-chip-trait-scaffolding
 011 impl-chip-for-hc393
-012 add-anychip-storage-and-chipcontext-impl
+012 add-anychip-storage-and-chipcontext-impl  # NOTE: only storage actually landed; ChipContext impl missing
+013 add-missing-chipcontext-impl
