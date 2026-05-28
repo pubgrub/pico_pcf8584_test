@@ -2,9 +2,9 @@
 
 use crate::{
     chips::Hc4017,
+    chips::hc4017::{HC4017_CLK_TO_COUT_NS, HC4017_CLK_TO_Q_NS, HC4017_RESET_TO_COUT_NS, HC4017_RESET_TO_Q_NS},
     simulator::Simulator,
     LogicLevel, PinId, SimError,
-    HC4017_CLK_TO_COUT_NS, HC4017_CLK_TO_Q_NS, HC4017_RESET_TO_COUT_NS, HC4017_RESET_TO_Q_NS,
 };
 
 // GPIO-nahe Simulationspins

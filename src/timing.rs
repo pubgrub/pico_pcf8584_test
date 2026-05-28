@@ -34,17 +34,6 @@ pub const HC_DEFAULT_SLOW_GATE_NS: TimeNs = 15;
 pub const HC_DEFAULT_SEQ_NS: TimeNs = 16;
 pub const MEMORY_DEFAULT_ACC_NS: TimeNs = 100;
 
-// ---------- 74HC4017 ----------
-pub const HC4017_CLK_TO_Q_NS: TimeNs = 25;
-pub const HC4017_CLK_TO_COUT_NS: TimeNs = 25;
-pub const HC4017_RESET_TO_Q_NS: TimeNs = 25;
-pub const HC4017_RESET_TO_COUT_NS: TimeNs = 25;
-pub const HC4017_MIN_CLOCK_PULSE_NS: TimeNs = 15;
-pub const HC4017_MIN_RESET_PULSE_NS: TimeNs = 15;
-pub const HC4017_CKEN_SETUP_NS: TimeNs = 10;
-pub const HC4017_CKEN_HOLD_NS: TimeNs = 15;
-pub const HC4017_RESET_REMOVAL_NS: TimeNs = 15;
-
 // ---------- 74HC157 (siehe chips/hc157.rs) ----------
 pub const HC157_DATA_TO_Y_NS: TimeNs = 11;
 pub const HC157_ENABLE_TO_Y_NS: TimeNs = 11;
