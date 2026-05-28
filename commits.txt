@@ -11,3 +11,4 @@
 006 relocate-hc74-timing-constants
 007 relocate-hc4017-timing-constants
 008 relocate-hc157-timing-constants
+009 relocate-gate-delay-constants
