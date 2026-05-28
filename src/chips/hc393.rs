@@ -1,5 +1,7 @@
-#![allow(dead_code)]
+#![allow(dead_code, unused_imports)]
 
+use crate::chip::{Chip, ChipContext};
+use crate::types::SimError;
 use crate::{LogicLevel, PinId, TimeNs};
 
 // ---- 74HC393 timing (datasheet-derived; see datasheets/74HC393.PDF) ----
