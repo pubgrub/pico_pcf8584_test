@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+use crate::chip::{Chip, ChipContext};
+use crate::types::SimError;
 use crate::{LogicLevel, PinId, TimeNs};
 
 // ---- 74HC74 timing (datasheet-derived) ----
@@ -50,5 +52,42 @@ impl Hc74 {
             async_to_q_ns,
             last_clk: LogicLevel::Low,
         }
+    }
+}
+
+impl Chip for Hc74 {
+    fn on_event(
+        &mut self,
+        _pin: PinId,
+        ctx: &mut dyn ChipContext,
+    ) -> Result<(), SimError> {
+        let d = ctx.pin(self.d);
+        let clk = ctx.pin(self.clk);
+        let pre_n = ctx.pin(self.pre_n);
+        let clr_n = ctx.pin(self.clr_n);
+
+        if pre_n == LogicLevel::Low && clr_n == LogicLevel::Low {
+            ctx.schedule_rel(self.async_to_q_ns, self.q, LogicLevel::High)?;
+            ctx.schedule_rel(self.async_to_q_ns, self.qn, LogicLevel::High)?;
+        } else if clr_n == LogicLevel::Low {
+            ctx.schedule_rel(self.async_to_q_ns, self.q, LogicLevel::Low)?;
+            ctx.schedule_rel(self.async_to_q_ns, self.qn, LogicLevel::High)?;
+        } else if pre_n == LogicLevel::Low {
+            ctx.schedule_rel(self.async_to_q_ns, self.q, LogicLevel::High)?;
+            ctx.schedule_rel(self.async_to_q_ns, self.qn, LogicLevel::Low)?;
+        } else {
+            let rising_edge = self.last_clk == LogicLevel::Low && clk == LogicLevel::High;
+            if rising_edge {
+                ctx.schedule_rel(self.clk_to_q_ns, self.q, d)?;
+                ctx.schedule_rel(self.clk_to_q_ns, self.qn, d.not())?;
+            }
+        }
+
+        self.last_clk = clk;
+        Ok(())
+    }
+
+    fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
+        self.on_event(0, ctx)
     }
 }
