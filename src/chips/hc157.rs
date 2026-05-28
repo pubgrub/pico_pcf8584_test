@@ -2,6 +2,11 @@
 
 use crate::{PinId, TimeNs};
 
+// ---- 74HC157 timing (datasheet-derived) ----
+pub const HC157_DATA_TO_Y_NS: TimeNs = 11;
+pub const HC157_ENABLE_TO_Y_NS: TimeNs = 11;
+pub const HC157_SELECT_TO_Y_NS: TimeNs = 12;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Hc157 {
     pub enable_n: PinId,
