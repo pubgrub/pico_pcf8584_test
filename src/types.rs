@@ -8,6 +8,7 @@ use core::cmp::Ordering;
 
 pub type TimeNs = u64;
 pub type PinId = usize;
+pub type ChipId = usize;
 pub type GateId = usize;
 pub type FfId = usize;
 pub type Counter393Id = usize;
@@ -105,4 +106,5 @@ pub enum SimError {
     CounterListFull,
     Counter4017ListFull,
     Mux157ListFull,
+    ChipListFull,
 }

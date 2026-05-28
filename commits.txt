@@ -25,3 +25,4 @@
 020 impl-chip-for-gate
 021 impl-chip-for-anychip
 022 rename-pin-constants-to-net
+023 add-chipid-and-chiplistfull-to-types
