@@ -5,8 +5,8 @@ use crate::{
     chips::{Hc157, Hc393Section, Hc4017, Hc74},
     gates::Gate,
     types::{
-        ChipId, Counter393Id, Event, FfId, GateId, Mux157Id,
-        LogicLevel, MAX_CHIPS, MAX_EVENTS, MAX_FANOUT, MAX_FFS, MAX_GATES,
+        ChipId, Counter393Id, Event, GateId, Mux157Id,
+        LogicLevel, MAX_CHIPS, MAX_EVENTS, MAX_FANOUT, MAX_GATES,
         MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_157,
         PinId, PinState, SimError, TimeNs,
     },
@@ -22,8 +22,6 @@ pub struct Simulator {
     gates: Vec<Gate, MAX_GATES>,
     fanout: [Vec<GateId, MAX_FANOUT>; MAX_PINS],
     events: BinaryHeap<Event, Min, MAX_EVENTS>,
-    ffs: Vec<Hc74, MAX_FFS>,
-    ff_fanout: [Vec<FfId, MAX_FANOUT>; MAX_PINS],
     counters393: Vec<Hc393Section, MAX_393>,
     counter393_fanout: [Vec<Counter393Id, MAX_FANOUT>; MAX_PINS],
     muxes157: Vec<Hc157, MAX_157>,
@@ -45,8 +43,6 @@ impl Simulator {
             gates: Vec::new(),
             fanout: [const { Vec::new() }; MAX_PINS],
             events: BinaryHeap::new(),
-            ffs: Vec::new(),
-            ff_fanout: [const { Vec::new() }; MAX_PINS],
             counters393: Vec::new(),
             counter393_fanout: [const { Vec::new() }; MAX_PINS],
             muxes157: Vec::new(),
@@ -190,12 +186,6 @@ impl Simulator {
             self.evaluate_gate(gate_id)?;
         }
 
-        let ff_count = self.ff_fanout[pin].len();
-        for idx in 0..ff_count {
-            let ff_id = self.ff_fanout[pin][idx];
-            self.evaluate_hc74(ff_id)?;
-        }
-
         let counter_count = self.counter393_fanout[pin].len();
         for idx in 0..counter_count {
             let counter_id = self.counter393_fanout[pin][idx];
@@ -229,60 +219,21 @@ impl Simulator {
         Ok(())
     }
 
-    pub fn add_hc74(&mut self, ff: Hc74) -> Result<FfId, SimError> {
+    pub fn add_hc74(&mut self, ff: Hc74) -> Result<ChipId, SimError> {
         for pin in [ff.d, ff.clk, ff.pre_n, ff.clr_n, ff.q, ff.qn] {
             if pin >= MAX_PINS {
                 return Err(SimError::InvalidPin);
             }
         }
 
-        let ff_id = self.ffs.len();
-        self.ffs.push(ff).map_err(|_| SimError::GateListFull)?;
+        let id = self.chips.len();
+        self.chips.push(AnyChip::Hc74(ff)).map_err(|_| SimError::ChipListFull)?;
 
-        for pin in [self.ffs[ff_id].d, self.ffs[ff_id].clk, self.ffs[ff_id].pre_n, self.ffs[ff_id].clr_n] {
-            self.ff_fanout[pin]
-                .push(ff_id)
-                .map_err(|_| SimError::FanoutFull)?;
+        for pin in [ff.d, ff.clk, ff.pre_n, ff.clr_n] {
+            self.chip_fanout[pin].push(id).map_err(|_| SimError::FanoutFull)?;
         }
 
-        Ok(ff_id)
-    }
-
-    pub fn initialize_sequential(&mut self) -> Result<(), SimError> {
-        for ff_id in 0..self.ffs.len() {
-            self.evaluate_hc74(ff_id)?;
-            self.ffs[ff_id].last_clk = self.pin(self.ffs[ff_id].clk);
-        }
-        Ok(())
-    }
-
-    fn evaluate_hc74(&mut self, ff_id: FfId) -> Result<(), SimError> {
-        let ff = self.ffs[ff_id];
-
-        let d = self.pin(ff.d);
-        let clk = self.pin(ff.clk);
-        let pre_n = self.pin(ff.pre_n);
-        let clr_n = self.pin(ff.clr_n);
-
-        if pre_n == LogicLevel::Low && clr_n == LogicLevel::Low {
-            self.schedule_rel(ff.async_to_q_ns, ff.q, LogicLevel::High)?;
-            self.schedule_rel(ff.async_to_q_ns, ff.qn, LogicLevel::High)?;
-        } else if clr_n == LogicLevel::Low {
-            self.schedule_rel(ff.async_to_q_ns, ff.q, LogicLevel::Low)?;
-            self.schedule_rel(ff.async_to_q_ns, ff.qn, LogicLevel::High)?;
-        } else if pre_n == LogicLevel::Low {
-            self.schedule_rel(ff.async_to_q_ns, ff.q, LogicLevel::High)?;
-            self.schedule_rel(ff.async_to_q_ns, ff.qn, LogicLevel::Low)?;
-        } else {
-            let rising_edge = ff.last_clk == LogicLevel::Low && clk == LogicLevel::High;
-            if rising_edge {
-                self.schedule_rel(ff.clk_to_q_ns, ff.q, d)?;
-                self.schedule_rel(ff.clk_to_q_ns, ff.qn, d.not())?;
-            }
-        }
-
-        self.ffs[ff_id].last_clk = clk;
-        Ok(())
+        Ok(id)
     }
 
     pub fn add_hc393_section(

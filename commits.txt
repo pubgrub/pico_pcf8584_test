@@ -28,3 +28,4 @@
 023 add-chipid-and-chiplistfull-to-types
 024 implement-evaluate-chip-dispatch
 025 migrate-hc4017-to-dynamic-dispatch
+026 migrate-hc74-to-dynamic-dispatch
