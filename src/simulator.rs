@@ -578,5 +578,32 @@ impl Simulator {
 
         Ok(())
     }
+}
 
+impl ChipContext for Simulator {
+    fn pin(&self, id: PinId) -> LogicLevel {
+        Simulator::pin(self, id)
+    }
+
+    fn now(&self) -> TimeNs {
+        self.now
+    }
+
+    fn schedule_abs(
+        &mut self,
+        time: TimeNs,
+        pin: PinId,
+        value: LogicLevel,
+    ) -> Result<(), SimError> {
+        Simulator::schedule_abs(self, time, pin, value)
+    }
+
+    fn schedule_rel(
+        &mut self,
+        delay_ns: TimeNs,
+        pin: PinId,
+        value: LogicLevel,
+    ) -> Result<(), SimError> {
+        Simulator::schedule_rel(self, delay_ns, pin, value)
+    }
 }
