@@ -59,12 +59,12 @@ async fn main(_spawner: Spawner) {
         if current_hw_a && !last_hw_a {
             //info!("Clock-Taster gedrückt");
 
-            if sim.schedule_abs(target_sim_ns, PIN_CLK, LogicLevel::High).is_err() {
+            if sim.schedule_abs(target_sim_ns, NET_CLK, LogicLevel::High).is_err() {
                 error!("Clock-High Event fehlgeschlagen");
                 panic!("schedule_abs CLK high failed");
             }
 
-            if sim.schedule_abs(target_sim_ns + 1, PIN_CLK, LogicLevel::Low).is_err() {
+            if sim.schedule_abs(target_sim_ns + 1, NET_CLK, LogicLevel::Low).is_err() {
                 error!("Clock-Low Event fehlgeschlagen");
                 panic!("schedule_abs CLK low failed");
             }
@@ -76,7 +76,7 @@ async fn main(_spawner: Spawner) {
             info!("Reset geändert: {}", current_hw_b);
 
             if sim
-                .schedule_abs(target_sim_ns, PIN_RESET, LogicLevel::from_bool(current_hw_b))
+                .schedule_abs(target_sim_ns, NET_RESET, LogicLevel::from_bool(current_hw_b))
                 .is_err()
             {
                 error!("Reset-Event fehlgeschlagen");
@@ -101,7 +101,7 @@ async fn main(_spawner: Spawner) {
             
         }
 
-        board.set_led(sim.pin(PIN_Q0).as_bool());
+        board.set_led(sim.pin(NET_Q0).as_bool());
         
         Timer::after_millis(10).await;
 
