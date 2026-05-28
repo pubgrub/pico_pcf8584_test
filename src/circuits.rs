@@ -58,7 +58,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         HC4017_RESET_TO_COUT_NS,
     ))?;
 
-    sim.initialize_4017()?;
+    sim.initialize_chips()?;
     sim.run_until(0)?;
 
     Ok(())

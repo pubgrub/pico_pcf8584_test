@@ -27,3 +27,4 @@
 022 rename-pin-constants-to-net
 023 add-chipid-and-chiplistfull-to-types
 024 implement-evaluate-chip-dispatch
+025 migrate-hc4017-to-dynamic-dispatch

@@ -5,9 +5,9 @@ use crate::{
     chips::{Hc157, Hc393Section, Hc4017, Hc74},
     gates::Gate,
     types::{
-        ChipId, Counter393Id, Counter4017Id, Event, FfId, GateId, Mux157Id,
+        ChipId, Counter393Id, Event, FfId, GateId, Mux157Id,
         LogicLevel, MAX_CHIPS, MAX_EVENTS, MAX_FANOUT, MAX_FFS, MAX_GATES,
-        MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_4017, MAX_157,
+        MAX_GATE_INPUTS, MAX_PINS, MAX_393, MAX_157,
         PinId, PinState, SimError, TimeNs,
     },
 };
@@ -26,8 +26,6 @@ pub struct Simulator {
     ff_fanout: [Vec<FfId, MAX_FANOUT>; MAX_PINS],
     counters393: Vec<Hc393Section, MAX_393>,
     counter393_fanout: [Vec<Counter393Id, MAX_FANOUT>; MAX_PINS],
-    counters4017: Vec<Hc4017, MAX_4017>,
-    counter4017_fanout: [Vec<Counter4017Id, MAX_FANOUT>; MAX_PINS],
     muxes157: Vec<Hc157, MAX_157>,
     mux157_fanout: [Vec<Mux157Id, MAX_FANOUT>; MAX_PINS],
 
@@ -51,8 +49,6 @@ impl Simulator {
             ff_fanout: [const { Vec::new() }; MAX_PINS],
             counters393: Vec::new(),
             counter393_fanout: [const { Vec::new() }; MAX_PINS],
-            counters4017: Vec::new(),
-            counter4017_fanout: [const { Vec::new() }; MAX_PINS],
             muxes157: Vec::new(),
             mux157_fanout: [const { Vec::new() }; MAX_PINS],
             chips: Vec::new(),
@@ -204,12 +200,6 @@ impl Simulator {
         for idx in 0..counter_count {
             let counter_id = self.counter393_fanout[pin][idx];
             self.evaluate_hc393(counter_id)?;
-        }
-
-        let counter4017_count = self.counter4017_fanout[pin].len();
-        for idx in 0..counter4017_count {
-            let counter_id = self.counter4017_fanout[pin][idx];
-            self.evaluate_hc4017(counter_id)?;
         }
 
         let mux157_count = self.mux157_fanout[pin].len();
@@ -409,7 +399,7 @@ impl Simulator {
         Ok(())
     }
 
-    pub fn add_hc4017(&mut self, counter: Hc4017) -> Result<Counter4017Id, SimError> {
+    pub fn add_hc4017(&mut self, counter: Hc4017) -> Result<ChipId, SimError> {
         for pin in [counter.clk, counter.cken, counter.mr, counter.cout] {
             if pin >= MAX_PINS {
                 return Err(SimError::InvalidPin);
@@ -422,17 +412,13 @@ impl Simulator {
             }
         }
 
-        let id = self.counters4017.len();
-        self.counters4017
-            .push(counter)
-            .map_err(|_| SimError::Counter4017ListFull)?;
+        let id = self.chips.len();
+        self.chips
+            .push(AnyChip::Hc4017(counter))
+            .map_err(|_| SimError::ChipListFull)?;
 
-        for pin in [
-            self.counters4017[id].clk,
-            self.counters4017[id].cken,
-            self.counters4017[id].mr,
-        ] {
-            self.counter4017_fanout[pin]
+        for pin in [counter.clk, counter.cken, counter.mr] {
+            self.chip_fanout[pin]
                 .push(id)
                 .map_err(|_| SimError::FanoutFull)?;
         }
@@ -440,85 +426,12 @@ impl Simulator {
         Ok(id)
     }
 
-    pub fn initialize_4017(&mut self) -> Result<(), SimError> {
-        for id in 0..self.counters4017.len() {
-            self.force_4017_outputs(id, 0)?;
-            let clk = self.pin(self.counters4017[id].clk);
-            self.counters4017[id].last_clk = clk;
-            self.counters4017[id].state = 0;
+    pub fn initialize_chips(&mut self) -> Result<(), SimError> {
+        for id in 0..self.chips.len() {
+            let mut chip = self.chips[id];
+            chip.initialize(self)?;
+            self.chips[id] = chip;
         }
-        Ok(())
-    }
-
-    fn force_4017_outputs(&mut self, id: Counter4017Id, state: u8) -> Result<(), SimError> {
-        let c = self.counters4017[id];
-
-        for idx in 0..10 {
-            let level = if idx as u8 == state {
-                LogicLevel::High
-            } else {
-                LogicLevel::Low
-            };
-            self.schedule_rel(c.reset_to_q_ns, c.q[idx], level)?;
-        }
-
-        let cout_level = if state < 5 {
-            LogicLevel::Low
-        } else {
-            LogicLevel::High
-        };
-        self.schedule_rel(c.reset_to_cout_ns, c.cout, cout_level)?;
-
-        Ok(())
-    }
-
-    fn step_4017_outputs(&mut self, id: Counter4017Id, old_state: u8, new_state: u8) -> Result<(), SimError> {
-        let c = self.counters4017[id];
-
-        self.schedule_rel(c.clk_to_q_ns, c.q[old_state as usize], LogicLevel::Low)?;
-        self.schedule_rel(c.clk_to_q_ns, c.q[new_state as usize], LogicLevel::High)?;
-
-        let old_cout = if old_state < 5 { LogicLevel::Low } else { LogicLevel::High };
-        let new_cout = if new_state < 5 { LogicLevel::Low } else { LogicLevel::High };
-
-        if old_cout != new_cout {
-            self.schedule_rel(c.clk_to_cout_ns, c.cout, new_cout)?;
-        }
-
-        Ok(())
-    }
-
-    fn evaluate_hc4017(&mut self, id: Counter4017Id) -> Result<(), SimError> {
-        let c = self.counters4017[id];
-
-        let clk = self.pin(c.clk);
-        let cken = self.pin(c.cken);
-        let mr = self.pin(c.mr);
-
-        if mr == LogicLevel::High {
-            self.counters4017[id].state = 0;
-            self.counters4017[id].last_clk = clk;
-            self.force_4017_outputs(id, 0)?;
-            return Ok(());
-        }
-
-        let rising_edge = c.last_clk == LogicLevel::Low && clk == LogicLevel::High;
-        self.counters4017[id].last_clk = clk;
-
-        if !rising_edge {
-            return Ok(());
-        }
-
-        if cken == LogicLevel::High {
-            return Ok(());
-        }
-
-        let old_state = self.counters4017[id].state;
-        let new_state = if old_state >= 9 { 0 } else { old_state + 1 };
-
-        self.counters4017[id].state = new_state;
-        self.step_4017_outputs(id, old_state, new_state)?;
-
         Ok(())
     }
 

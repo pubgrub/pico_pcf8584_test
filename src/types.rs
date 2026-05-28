@@ -12,7 +12,6 @@ pub type ChipId = usize;
 pub type GateId = usize;
 pub type FfId = usize;
 pub type Counter393Id = usize;
-pub type Counter4017Id = usize;
 pub type Mux157Id = usize;
 
 pub const MAX_PINS: usize = 64;
@@ -22,7 +21,6 @@ pub const MAX_FANOUT: usize = 8;
 pub const MAX_GATE_INPUTS: usize = 4;
 pub const MAX_FFS: usize = 8;
 pub const MAX_393: usize = 4;
-pub const MAX_4017: usize = 4;
 pub const MAX_157: usize = 4;
 pub const MAX_CHIPS: usize = 32;
 
