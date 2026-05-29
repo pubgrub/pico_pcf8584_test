@@ -22,8 +22,8 @@ use embassy_time::Timer;
 
 use crate::circuits::{
     NET_CLK, NET_CQ0, NET_CQ1, NET_CQ2, NET_CQ3, 
-    NET_ENABLE_FF_Q, NET_INIT, NET_START_PULSE, 
-    NET_STOP_NAND, NET_SYNC_ENABLE
+    NET_INIT, NET_PCF_PIN, NET_SYNC_ENABLE, 
+    NET_A0, NET_A1, NET_A2
 };
 use crate::simulator::Simulator;
 use crate::types::{LogicLevel, PinId};
@@ -57,13 +57,13 @@ pub struct BoardInputs<'d> {
 pub struct BoardOutputs<'d> {
     led: Output<'d>,
     d0: Output<'d>, // GP20 (Systemtakt)
-    d1: Output<'d>, // GP19 (Start-Puls)
-    d2: Output<'d>, // GP18 (Async Enable)
-    d3: Output<'d>, // GP13 (Sync Enable)
-    d4: Output<'d>, // GP12 (CQ0)
-    d5: Output<'d>, // GP11 (CQ1)
-    d6: Output<'d>, // GP10 (CQ2)
-    d7: Output<'d>, // GP9  (CQ3)
+    d1: Output<'d>, // GP19 (Sync Enable)
+    d2: Output<'d>, // GP18 (CQ0 / Write)
+    d3: Output<'d>, // GP13 (CQ1 / Wait)
+    d4: Output<'d>, // GP12 (CQ2 / Inc)
+    d5: Output<'d>, // GP11 (A0)
+    d6: Output<'d>, // GP10 (A1)
+    d7: Output<'d>, // GP9  (A2)
 }
 
 pub fn split_board<'d>(
@@ -81,7 +81,7 @@ pub fn split_board<'d>(
 ) -> (BoardInputs<'d>, BoardOutputs<'d>) {
     let inputs = BoardInputs {
         button_a: Input::new(pin_26, Pull::Down),
-        button_b: Input::new(pin_27, Pull::Down),
+        button_b: Input::new(pin_27, Pull::Up),
     };
     let outputs = BoardOutputs {
         led: Output::new(pin_25, Level::Low),
@@ -148,11 +148,11 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
         last_a = a;
 
         if b != last_b {
-            info!("Stop (Taster B) changed: {=bool}", b);
+            info!("PCF_PIN (GP27) changed: {=bool} (LOW=Ready)", b);
             sender
                 .send(BoardEvent {
-                    net: NET_STOP_NAND,
-                    level: LogicLevel::from_bool(!b), // B gedrückt => LOW (löst active-LOW Clear aus)
+                    net: NET_PCF_PIN,
+                    level: LogicLevel::from_bool(b), // Physikalischer Pegel 1:1 in die Simulation
                 })
                 .await;
         }
@@ -224,20 +224,20 @@ pub async fn simulator_task(
         let current_state = if q0 { 0 } else if q1 { 1 } else if q2 { 2 } else if q3 { 3 } else { 255 };
 
         if current_state != last_state && current_state != 255 {
-            info!("Sequenzer Phase: CQ{=u8}", current_state);
+            info!("Sequenzer Phase: CQ{=u8} (Max Queue: {=usize} Events)", current_state, sim.max_queue_depth);
             last_state = current_state;
         }
 
         outputs.set_led(q0);
         
         outputs.d0.set_level(if sim.pin(NET_CLK).as_bool() { Level::High } else { Level::Low });
-        outputs.d1.set_level(if sim.pin(NET_START_PULSE).as_bool() { Level::High } else { Level::Low });
-        outputs.d2.set_level(if sim.pin(NET_ENABLE_FF_Q).as_bool() { Level::High } else { Level::Low });
-        outputs.d3.set_level(if sim.pin(NET_SYNC_ENABLE).as_bool() { Level::High } else { Level::Low });
-        outputs.d4.set_level(if q0 { Level::High } else { Level::Low });
-        outputs.d5.set_level(if q1 { Level::High } else { Level::Low });
-        outputs.d6.set_level(if q2 { Level::High } else { Level::Low });
-        outputs.d7.set_level(if q3 { Level::High } else { Level::Low });
+        outputs.d1.set_level(if sim.pin(NET_SYNC_ENABLE).as_bool() { Level::High } else { Level::Low });
+        outputs.d2.set_level(if q0 { Level::High } else { Level::Low });
+        outputs.d3.set_level(if q1 { Level::High } else { Level::Low });
+        outputs.d4.set_level(if q2 { Level::High } else { Level::Low });
+        outputs.d5.set_level(if sim.pin(NET_A0).as_bool() { Level::High } else { Level::Low });
+        outputs.d6.set_level(if sim.pin(NET_A1).as_bool() { Level::High } else { Level::Low });
+        outputs.d7.set_level(if sim.pin(NET_A2).as_bool() { Level::High } else { Level::Low });
 
         Timer::after_millis(1).await;
     }

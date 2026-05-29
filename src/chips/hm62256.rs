@@ -140,9 +140,7 @@ impl Hm62256 {
             } else {
                 LogicLevel::Low
             };
-            if ctx.pin(self.d[bit]) != level {
-                ctx.schedule_rel(delay_ns, self.d[bit], level)?;
-            }
+            ctx.schedule_rel(delay_ns, self.d[bit], level)?;
         }
         Ok(())
     }

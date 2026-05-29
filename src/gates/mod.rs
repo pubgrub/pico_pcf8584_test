@@ -12,6 +12,7 @@ use crate::types::SimError;
 pub const DELAY_WIRE_NS: TimeNs = 1;
 pub const DELAY_NOT_NS: TimeNs = 15;
 pub const DELAY_AND2_NS: TimeNs = 10;
+pub const DELAY_AND4_NS: TimeNs = 10;
 pub const DELAY_OR2_NS: TimeNs = 10;
 pub const DELAY_NAND2_NS: TimeNs = 10;
 pub const DELAY_NAND4_NS: TimeNs = 10;
@@ -23,7 +24,9 @@ pub const DELAY_XOR2_NS: TimeNs = 10;
 pub enum GateKind {
     Not,
     And2,
+    And4,
     Or2,
+    Nand2,
     Nand4,
     Wire,
 }
@@ -34,7 +37,9 @@ impl GateKind {
         match self {
             GateKind::Not => inputs[0].not(),
             GateKind::And2 => LogicLevel::from_bool(inputs[0].as_bool() & inputs[1].as_bool()),
+            GateKind::And4 => LogicLevel::from_bool(inputs[0].as_bool() & inputs[1].as_bool() & inputs[2].as_bool() & inputs[3].as_bool()),
             GateKind::Or2 => LogicLevel::from_bool(inputs[0].as_bool() | inputs[1].as_bool()),
+            GateKind::Nand2 => LogicLevel::from_bool(!(inputs[0].as_bool() & inputs[1].as_bool())),
             GateKind::Nand4 => LogicLevel::from_bool(!(inputs[0].as_bool() & inputs[1].as_bool() & inputs[2].as_bool() & inputs[3].as_bool())),
             GateKind::Wire => inputs[0],
         }
@@ -110,11 +115,8 @@ impl Chip for Gate {
         }
 
         let new_value = self.kind.eval(&input_values[..self.input_count]);
-        let old_value = ctx.pin(self.output);
 
-        if new_value != old_value {
-            ctx.schedule_rel(self.delay_ns, self.output, new_value)?;
-        }
+        ctx.schedule_rel(self.delay_ns, self.output, new_value)?;
 
         Ok(())
     }

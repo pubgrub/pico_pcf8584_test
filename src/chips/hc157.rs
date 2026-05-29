@@ -57,8 +57,6 @@ impl Chip for Hc157 {
         let select = ctx.pin(self.select);
 
         for idx in 0..4 {
-            let old_y = ctx.pin(self.y[idx]);
-
             let (new_y, delay_ns) = if enable_n == LogicLevel::High {
                 (LogicLevel::Low, self.enable_to_y_ns)
             } else {
@@ -72,9 +70,7 @@ impl Chip for Hc157 {
                 (selected, delay)
             };
 
-            if new_y != old_y {
-                ctx.schedule_rel(delay_ns, self.y[idx], new_y)?;
-            }
+            ctx.schedule_rel(delay_ns, self.y[idx], new_y)?;
         }
 
         Ok(())

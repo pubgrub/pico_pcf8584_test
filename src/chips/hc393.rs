@@ -90,9 +90,7 @@ impl Chip for Hc393Section {
 
         let t0 = ctx.now().saturating_add(self.clk_to_q_ns);
         let q0_new = q0_old.not();
-        if ctx.pin(self.q0) != q0_new {
-            ctx.schedule_abs(t0, self.q0, q0_new)?;
-        }
+        ctx.schedule_abs(t0, self.q0, q0_new)?;
 
         let carry0 = q0_old == LogicLevel::High && q0_new == LogicLevel::Low;
         if !carry0 {
@@ -101,9 +99,7 @@ impl Chip for Hc393Section {
 
         let t1 = t0.saturating_add(self.ripple_q_ns);
         let q1_new = q1_old.not();
-        if ctx.pin(self.q1) != q1_new {
-            ctx.schedule_abs(t1, self.q1, q1_new)?;
-        }
+        ctx.schedule_abs(t1, self.q1, q1_new)?;
 
         let carry1 = q1_old == LogicLevel::High && q1_new == LogicLevel::Low;
         if !carry1 {
@@ -112,9 +108,7 @@ impl Chip for Hc393Section {
 
         let t2 = t1.saturating_add(self.ripple_q_ns);
         let q2_new = q2_old.not();
-        if ctx.pin(self.q2) != q2_new {
-            ctx.schedule_abs(t2, self.q2, q2_new)?;
-        }
+        ctx.schedule_abs(t2, self.q2, q2_new)?;
 
         let carry2 = q2_old == LogicLevel::High && q2_new == LogicLevel::Low;
         if !carry2 {
@@ -123,9 +117,7 @@ impl Chip for Hc393Section {
 
         let t3 = t2.saturating_add(self.ripple_q_ns);
         let q3_new = q3_old.not();
-        if ctx.pin(self.q3) != q3_new {
-            ctx.schedule_abs(t3, self.q3, q3_new)?;
-        }
+        ctx.schedule_abs(t3, self.q3, q3_new)?;
 
         Ok(())
     }

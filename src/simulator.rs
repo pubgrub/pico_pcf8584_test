@@ -14,6 +14,7 @@ pub struct Simulator {
     seq_counter: u32,
     pins: [PinState; MAX_PINS],
     events: BinaryHeap<Event, Min, MAX_EVENTS>,
+    pub max_queue_depth: usize,
 
     /// Time-scale knob: how many real-time milliseconds elapse per simulated
     /// nanosecond. Set with `set_time_scale`. Default of 1 matches the
@@ -33,6 +34,7 @@ impl Simulator {
             seq_counter: 0,
             pins: [const { PinState::new() }; MAX_PINS],
             events: BinaryHeap::new(),
+            max_queue_depth: 0,
             real_ms_per_sim_ns: 1,
             chips: Vec::new(),
             chip_fanout: [const { Vec::new() }; MAX_PINS],
@@ -140,7 +142,13 @@ impl Simulator {
         };
 
         self.seq_counter = self.seq_counter.wrapping_add(1);
-        self.events.push(evt).map_err(|_| SimError::EventQueueFull)
+        self.events.push(evt).map_err(|_| SimError::EventQueueFull)?;
+        
+        let current_len = self.events.len();
+        if current_len > self.max_queue_depth {
+            self.max_queue_depth = current_len;
+        }
+        Ok(())
     }
 
     pub fn schedule_rel(
