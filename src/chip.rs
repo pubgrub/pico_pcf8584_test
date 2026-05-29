@@ -9,7 +9,7 @@
 //! `gates/`. `Simulator` will implement `ChipContext` so chips can read
 //! pin levels and schedule edges without depending on the engine type.
 
-use crate::chips::{Hc157, Hc393Section, Hc4017, Hc74};
+use crate::chips::{At28c256, Hc157, Hc393Section, Hc4017, Hc74, Hm62256};
 use crate::gates::Gate;
 use crate::types::{LogicLevel, PinId, SimError, TimeNs};
 
@@ -54,6 +54,15 @@ pub trait Chip {
         let _ = ctx;
         Ok(())
     }
+
+    /// Enumerate every pin this chip listens to. Called once at
+    /// registration time so the simulator can build its fanout table.
+    /// The callback returns `Err` to short-circuit (e.g. on invalid pin
+    /// or full fanout). Output pins are intentionally not enumerated.
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError>;
 }
 
 /// Enum-dispatch wrapper. `Simulator` stores a single
@@ -69,6 +78,8 @@ pub enum AnyChip {
     Hc393(Hc393Section),
     Hc4017(Hc4017),
     Hc157(Hc157),
+    Hm62256(Hm62256),
+    At28c256(At28c256),
     Gate(Gate),
 }
 
@@ -84,6 +95,8 @@ impl Chip for AnyChip {
             Self::Hc393(chip) => chip.on_event(pin, ctx),
             Self::Hc4017(chip) => chip.on_event(pin, ctx),
             Self::Hc157(chip) => chip.on_event(pin, ctx),
+            Self::Hm62256(chip) => chip.on_event(pin, ctx),
+            Self::At28c256(chip) => chip.on_event(pin, ctx),
             Self::Gate(chip) => chip.on_event(pin, ctx),
         }
     }
@@ -95,7 +108,54 @@ impl Chip for AnyChip {
             Self::Hc393(chip) => chip.initialize(ctx),
             Self::Hc4017(chip) => chip.initialize(ctx),
             Self::Hc157(chip) => chip.initialize(ctx),
+            Self::Hm62256(chip) => chip.initialize(ctx),
+            Self::At28c256(chip) => chip.initialize(ctx),
             Self::Gate(chip) => chip.initialize(ctx),
         }
     }
+
+    #[inline]
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError> {
+        match self {
+            Self::Hc74(chip) => chip.for_each_input_pin(f),
+            Self::Hc393(chip) => chip.for_each_input_pin(f),
+            Self::Hc4017(chip) => chip.for_each_input_pin(f),
+            Self::Hc157(chip) => chip.for_each_input_pin(f),
+            Self::Hm62256(chip) => chip.for_each_input_pin(f),
+            Self::At28c256(chip) => chip.for_each_input_pin(f),
+            Self::Gate(chip) => chip.for_each_input_pin(f),
+        }
+    }
+}
+
+impl From<crate::chips::Hc74> for AnyChip {
+    #[inline]
+    fn from(c: crate::chips::Hc74) -> Self { Self::Hc74(c) }
+}
+impl From<crate::chips::Hc393Section> for AnyChip {
+    #[inline]
+    fn from(c: crate::chips::Hc393Section) -> Self { Self::Hc393(c) }
+}
+impl From<crate::chips::Hc4017> for AnyChip {
+    #[inline]
+    fn from(c: crate::chips::Hc4017) -> Self { Self::Hc4017(c) }
+}
+impl From<crate::chips::Hc157> for AnyChip {
+    #[inline]
+    fn from(c: crate::chips::Hc157) -> Self { Self::Hc157(c) }
+}
+impl From<crate::chips::Hm62256> for AnyChip {
+    #[inline]
+    fn from(c: crate::chips::Hm62256) -> Self { Self::Hm62256(c) }
+}
+impl From<crate::chips::At28c256> for AnyChip {
+    #[inline]
+    fn from(c: crate::chips::At28c256) -> Self { Self::At28c256(c) }
+}
+impl From<crate::gates::Gate> for AnyChip {
+    #[inline]
+    fn from(c: crate::gates::Gate) -> Self { Self::Gate(c) }
 }

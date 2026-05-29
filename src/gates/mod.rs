@@ -7,14 +7,16 @@ use crate::types::SimError;
 // ---- Gate propagation delays (per-kind; typical 74HC at ~5 V) ----
 // `DELAY_WIRE_NS` is the minimum scheduling delta — keep it nonzero so the
 // engine never collapses simultaneous events into a single tick.
+// NOT gates are slightly slower per project decision; all other standard
+// gates share a 10 ns default.
 pub const DELAY_WIRE_NS: TimeNs = 1;
-pub const DELAY_NOT_NS: TimeNs = 8;
+pub const DELAY_NOT_NS: TimeNs = 15;
 pub const DELAY_AND2_NS: TimeNs = 10;
 pub const DELAY_OR2_NS: TimeNs = 10;
 pub const DELAY_NAND2_NS: TimeNs = 10;
 pub const DELAY_NAND4_NS: TimeNs = 10;
 pub const DELAY_NOR2_NS: TimeNs = 10;
-pub const DELAY_XOR2_NS: TimeNs = 12;
+pub const DELAY_XOR2_NS: TimeNs = 10;
 
 /// Art des Gatters
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,5 +121,15 @@ impl Chip for Gate {
 
     fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
         self.on_event(0, ctx)
+    }
+
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(crate::PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError> {
+        for idx in 0..self.input_count {
+            f(self.inputs[idx])?;
+        }
+        Ok(())
     }
 }

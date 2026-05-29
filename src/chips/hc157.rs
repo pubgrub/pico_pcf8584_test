@@ -83,4 +83,17 @@ impl Chip for Hc157 {
     fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
         self.on_event(0, ctx)
     }
+
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError> {
+        f(self.enable_n)?;
+        f(self.select)?;
+        for idx in 0..4 {
+            f(self.a[idx])?;
+            f(self.b[idx])?;
+        }
+        Ok(())
+    }
 }

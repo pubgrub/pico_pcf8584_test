@@ -90,4 +90,15 @@ impl Chip for Hc74 {
     fn initialize(&mut self, ctx: &mut dyn ChipContext) -> Result<(), SimError> {
         self.on_event(0, ctx)
     }
+
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError> {
+        f(self.d)?;
+        f(self.clk)?;
+        f(self.pre_n)?;
+        f(self.clr_n)?;
+        Ok(())
+    }
 }

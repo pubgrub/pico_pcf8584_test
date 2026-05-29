@@ -2,16 +2,17 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Debug Pico",
+      "name": "Debug Pico (Release)",
       "type": "probe-rs-debug",
       "request": "launch",
+      "preLaunchTask": "cargo build release",
       "chip": "RP2040",
       "cwd": "${workspaceFolder}",
       "consoleLogLevel": "Info",
       "coreConfigs": [
         {
           "coreIndex": 0,
-          "programBinary": "target/thumbv6m-none-eabi/debug/pico_pcf8584_test",
+          "programBinary": "target/thumbv6m-none-eabi/release/pico_pcf8584_test",
           "rttEnabled": true
         }
       ],

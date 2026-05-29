@@ -136,4 +136,13 @@ impl Chip for Hc393Section {
         self.last_clk = ctx.pin(self.clk);
         Ok(())
     }
+
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError> {
+        f(self.clk)?;
+        f(self.mr)?;
+        Ok(())
+    }
 }

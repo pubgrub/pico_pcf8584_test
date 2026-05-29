@@ -4,106 +4,53 @@
 use defmt::{error, info};
 use defmt_rtt as _;
 use embassy_executor::Spawner;
-use embassy_time::{Instant, Timer};
 use panic_probe as _;
 
-mod timing;
-#[allow(unused_imports)]
-use timing::*;
-
 mod types;
-use types::*;
+pub use types::{
+    ChipId, Event, LogicLevel, MAX_CHIPS, MAX_EVENTS, MAX_FANOUT,
+    MAX_GATE_INPUTS, MAX_PINS, PinId, PinState, SimError, TimeNs,
+};
 
 mod gates;
 mod chips;
 mod chip;
 
 mod simulator;
-use simulator::*;
+use simulator::Simulator;
 
 mod circuits;
-use circuits::*;
+use circuits::build_demo_circuit;
 
 mod board;
-use board::*;
+use board::{board_input_task, simulator_task, split_board};
 
 #[embassy_executor::main]
-async fn main(_spawner: Spawner) {
+async fn main(spawner: Spawner) {
     let p = embassy_rp::init(Default::default());
     info!("Starte Logik-Simulator auf dem Pico");
 
-    let mut board = BoardIo::new(p.PIN_26, p.PIN_27, p.PIN_25);
-    
-    let mut sim = Simulator::new();
+    let (inputs, outputs) = split_board(p.PIN_25, p.PIN_26, p.PIN_27);
 
+    let mut sim = Simulator::new();
     if build_demo_circuit(&mut sim).is_err() {
         error!("Aufbau der Demo-Schaltung fehlgeschlagen");
         panic!("build_demo_circuit failed");
     }
 
-    let start_time = Instant::now();
-    let mut last_hw_a = false;
-    let mut last_hw_b = false;
-
-    let mut last_state = 0;
-
-    loop {
-        let elapsed_ms: u64 = start_time.elapsed().as_millis() as u64;
-        let target_sim_ns = elapsed_ms / REAL_MS_PER_SIM_NS;
-
-        // active-low Taster: gedrückt => true
-        let current_hw_a = board.read_button_a();
-        let current_hw_b = board.read_button_b();
-        
-        // Button A: rising edge erzeugt einen kurzen Clock-Puls
-        if current_hw_a && !last_hw_a {
-            //info!("Clock-Taster gedrückt");
-
-            if sim.schedule_abs(target_sim_ns, NET_CLK, LogicLevel::High).is_err() {
-                error!("Clock-High Event fehlgeschlagen");
-                panic!("schedule_abs CLK high failed");
-            }
-
-            if sim.schedule_abs(target_sim_ns + 1, NET_CLK, LogicLevel::Low).is_err() {
-                error!("Clock-Low Event fehlgeschlagen");
-                panic!("schedule_abs CLK low failed");
-            }
+    match board_input_task(inputs) {
+        Ok(token) => spawner.spawn(token),
+        Err(_) => {
+            error!("board_input_task spawn fehlgeschlagen");
+            panic!("spawn board_input_task failed");
         }
-        last_hw_a = current_hw_a;
+    }
 
-        // Button B: Reset direkt auf MR
-        if current_hw_b != last_hw_b {
-            info!("Reset geändert: {}", current_hw_b);
-
-            if sim
-                .schedule_abs(target_sim_ns, NET_RESET, LogicLevel::from_bool(current_hw_b))
-                .is_err()
-            {
-                error!("Reset-Event fehlgeschlagen");
-                panic!("schedule_abs RESET failed");
-            }
+    match simulator_task(sim, outputs) {
+        Ok(token) => spawner.spawn(token),
+        Err(_) => {
+            error!("simulator_task spawn fehlgeschlagen");
+            panic!("spawn simulator_task failed");
         }
-        last_hw_b = current_hw_b;
-
-        if sim.run_until(target_sim_ns).is_err() {
-            error!("Simulation fehlgeschlagen");
-            panic!("run_until failed");
-        }
-
-        
-        if let Some(state) = active_4017_state(&sim) {
-            if state != last_state {
-                info!("4017 Zustand: Q{}", state);
-                last_state = state;
-            }
-        } else {
-            info!("4017 Zustand: kein aktiver Ausgang");
-            
-        }
-
-        board.set_led(sim.pin(NET_Q0).as_bool());
-        
-        Timer::after_millis(10).await;
-
     }
 }

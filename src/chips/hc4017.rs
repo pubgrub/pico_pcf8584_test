@@ -138,4 +138,14 @@ impl Chip for Hc4017 {
         self.state = 0;
         Ok(())
     }
+
+    fn for_each_input_pin(
+        &self,
+        f: &mut dyn FnMut(PinId) -> Result<(), SimError>,
+    ) -> Result<(), SimError> {
+        f(self.clk)?;
+        f(self.cken)?;
+        f(self.mr)?;
+        Ok(())
+    }
 }
