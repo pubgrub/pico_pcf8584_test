@@ -10,9 +10,9 @@ pub type TimeNs = u64;
 pub type PinId = usize;
 pub type ChipId = usize;
 
-pub const MAX_PINS: usize = 64;
-pub const MAX_EVENTS: usize = 256;
-pub const MAX_FANOUT: usize = 8;
+pub const MAX_PINS: usize = 128;
+pub const MAX_EVENTS: usize = 1024;
+pub const MAX_FANOUT: usize = 32;
 pub const MAX_GATE_INPUTS: usize = 4;
 pub const MAX_CHIPS: usize = 32;
 

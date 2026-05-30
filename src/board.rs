@@ -21,9 +21,11 @@ use embassy_sync::channel::Channel;
 use embassy_time::Timer;
 
 use crate::circuits::{
-    NET_CLK, NET_CQ0, NET_CQ1, NET_CQ2, NET_CQ3, 
-    NET_INIT, NET_PCF_PIN, NET_SYNC_ENABLE, 
-    NET_A0, NET_A1, NET_A2
+    NET_CLK, NET_CQ0, NET_CQ1, NET_CQ2, NET_CQ3,
+    NET_INIT, NET_V_OUT, NET_PCF_PIN,
+    NET_A0, NET_A1, NET_A2, NET_A3,
+    NET_ROM_D, NET_RAM_D, NET_MUX_Y,
+    NET_PCF_WR_N, NET_PCF_RESET_N
 };
 use crate::simulator::Simulator;
 use crate::types::{LogicLevel, PinId};
@@ -50,38 +52,49 @@ pub static BOARD_EVENTS: Channel<
 > = Channel::new();
 
 pub struct BoardInputs<'d> {
-    button_a: Input<'d>,
-    button_b: Input<'d>,
+    init: Input<'d>,     // GP27
+    v_out: Input<'d>,    // GP26
+    pcf_pin: Input<'d>,  // GP16
 }
 
 pub struct BoardOutputs<'d> {
-    led: Output<'d>,
-    d0: Output<'d>, // GP20 (Systemtakt)
-    d1: Output<'d>, // GP19 (Sync Enable)
-    d2: Output<'d>, // GP18 (CQ0 / Write)
-    d3: Output<'d>, // GP13 (CQ1 / Wait)
-    d4: Output<'d>, // GP12 (CQ2 / Inc)
-    d5: Output<'d>, // GP11 (A0)
-    d6: Output<'d>, // GP10 (A1)
-    d7: Output<'d>, // GP9  (A2)
+    led: Output<'d>,     // GP25 (Heartbeat)
+    d0: Output<'d>,      // GP20 (MUX Y0)
+    d1: Output<'d>,      // GP19 (MUX Y1)
+    d2: Output<'d>,      // GP18 (MUX Y2)
+    d3: Output<'d>,      // GP13 (MUX Y3)
+    d4: Output<'d>,      // GP12 (MUX Y4)
+    d5: Output<'d>,      // GP11 (MUX Y5)
+    d6: Output<'d>,      // GP10 (MUX Y6)
+    d7: Output<'d>,      // GP9  (MUX Y7)
+    a0: Output<'d>,      // GP21 (MUX Y8)
+    wr: Output<'d>,      // GP8  (PCF WR_N)
+    reset: Output<'d>,   // GP7  (PCF RESET_N)
+    clk: Output<'d>,     // GP6  (Systemtakt für Analyzer)
 }
 
 pub fn split_board<'d>(
-    pin_25: Peri<'d, peripherals::PIN_25>,
-    pin_26: Peri<'d, peripherals::PIN_26>,
-    pin_27: Peri<'d, peripherals::PIN_27>,
-    pin_20: Peri<'d, peripherals::PIN_20>,
-    pin_19: Peri<'d, peripherals::PIN_19>,
-    pin_18: Peri<'d, peripherals::PIN_18>,
-    pin_13: Peri<'d, peripherals::PIN_13>,
-    pin_12: Peri<'d, peripherals::PIN_12>,
-    pin_11: Peri<'d, peripherals::PIN_11>,
-    pin_10: Peri<'d, peripherals::PIN_10>,
-    pin_9: Peri<'d, peripherals::PIN_9>,
+    pin_25: Peri<'d, peripherals::PIN_25>, // Heartbeat LED
+    pin_27: Peri<'d, peripherals::PIN_27>, // Init
+    pin_26: Peri<'d, peripherals::PIN_26>, // V_Out
+    pin_16: Peri<'d, peripherals::PIN_16>, // PCF_PIN
+    pin_20: Peri<'d, peripherals::PIN_20>, // D0
+    pin_19: Peri<'d, peripherals::PIN_19>, // D1
+    pin_18: Peri<'d, peripherals::PIN_18>, // D2
+    pin_13: Peri<'d, peripherals::PIN_13>, // D3
+    pin_12: Peri<'d, peripherals::PIN_12>, // D4
+    pin_11: Peri<'d, peripherals::PIN_11>, // D5
+    pin_10: Peri<'d, peripherals::PIN_10>, // D6
+    pin_9:  Peri<'d, peripherals::PIN_9>,  // D7
+    pin_21: Peri<'d, peripherals::PIN_21>, // A0
+    pin_8:  Peri<'d, peripherals::PIN_8>,  // WR_N
+    pin_7:  Peri<'d, peripherals::PIN_7>,  // RESET_N
+    pin_6:  Peri<'d, peripherals::PIN_6>,  // Clk
 ) -> (BoardInputs<'d>, BoardOutputs<'d>) {
     let inputs = BoardInputs {
-        button_a: Input::new(pin_26, Pull::Down),
-        button_b: Input::new(pin_27, Pull::Up),
+        init: Input::new(pin_27, Pull::Down),
+        v_out: Input::new(pin_26, Pull::Down),
+        pcf_pin: Input::new(pin_16, Pull::Up),
     };
     let outputs = BoardOutputs {
         led: Output::new(pin_25, Level::Low),
@@ -93,19 +106,28 @@ pub fn split_board<'d>(
         d5: Output::new(pin_11, Level::Low),
         d6: Output::new(pin_10, Level::Low),
         d7: Output::new(pin_9, Level::Low),
+        a0: Output::new(pin_21, Level::Low),
+        wr: Output::new(pin_8, Level::High),
+        reset: Output::new(pin_7, Level::High),
+        clk: Output::new(pin_6, Level::Low),
     };
     (inputs, outputs)
 }
 
 impl<'d> BoardInputs<'d> {
     #[inline]
-    pub fn read_button_a(&self) -> bool {
-        self.button_a.is_high()
+    pub fn read_init(&self) -> bool {
+        self.init.is_high()
     }
 
     #[inline]
-    pub fn read_button_b(&self) -> bool {
-        self.button_b.is_high()
+    pub fn read_v_out(&self) -> bool {
+        self.v_out.is_high()
+    }
+
+    #[inline]
+    pub fn read_pcf_pin(&self) -> bool {
+        self.pcf_pin.is_high()
     }
 }
 
@@ -130,33 +152,41 @@ impl<'d> BoardOutputs<'d> {
 /// - Button B level change → `(NET_RESET, new_level)`.
 #[embassy_executor::task]
 pub async fn board_input_task(inputs: BoardInputs<'static>) {
-    let mut last_a = false;
-    let mut last_b = false;
+    let mut last_init = inputs.read_init();
+    let mut last_v_out = inputs.read_v_out();
+    let mut last_pcf = inputs.read_pcf_pin();
     let mut clk_level = false;
     let mut tick_count = 0;
     let sender = BOARD_EVENTS.sender();
 
+    // Blindfleck-Fix: Wir senden beim Start direkt einmal die echten physikalischen Pegel
+    // der Peripherie an den Simulator, damit Hard- und Software von Anfang an synchron sind.
+    sender.send(BoardEvent { net: NET_INIT, level: LogicLevel::from_bool(last_init) }).await;
+    sender.send(BoardEvent { net: NET_V_OUT, level: LogicLevel::from_bool(last_v_out) }).await;
+    sender.send(BoardEvent { net: NET_PCF_PIN, level: LogicLevel::from_bool(last_pcf) }).await;
+
     loop {
-        let a = inputs.read_button_a();
-        let b = inputs.read_button_b();
+        let init = inputs.read_init();
+        let v_out = inputs.read_v_out();
+        let pcf = inputs.read_pcf_pin();
 
-        if a != last_a {
-            sender
-                .send(BoardEvent { net: NET_INIT, level: LogicLevel::from_bool(a) })
-                .await;
+        if init != last_init {
+            info!("INIT (GP27) changed: {=bool}", init);
+            sender.send(BoardEvent { net: NET_INIT, level: LogicLevel::from_bool(init) }).await;
+            last_init = init;
         }
-        last_a = a;
 
-        if b != last_b {
-            info!("PCF_PIN (GP27) changed: {=bool} (LOW=Ready)", b);
-            sender
-                .send(BoardEvent {
-                    net: NET_PCF_PIN,
-                    level: LogicLevel::from_bool(b), // Physikalischer Pegel 1:1 in die Simulation
-                })
-                .await;
+        if v_out != last_v_out {
+            info!("V_OUT (GP26) changed: {=bool}", v_out);
+            sender.send(BoardEvent { net: NET_V_OUT, level: LogicLevel::from_bool(v_out) }).await;
+            last_v_out = v_out;
         }
-        last_b = b;
+
+        if pcf != last_pcf {
+            info!("PCF_PIN (GP16) changed: {=bool} (LOW=Ready)", pcf);
+            sender.send(BoardEvent { net: NET_PCF_PIN, level: LogicLevel::from_bool(pcf) }).await;
+            last_pcf = pcf;
+        }
 
         tick_count += 1;
         // Jeden 500. Tick (500 * 1 ms = 500 ms) -> Clock toggle
@@ -224,20 +254,47 @@ pub async fn simulator_task(
         let current_state = if q0 { 0 } else if q1 { 1 } else if q2 { 2 } else if q3 { 3 } else { 255 };
 
         if current_state != last_state && current_state != 255 {
-            info!("Sequenzer Phase: CQ{=u8} (Max Queue: {=usize} Events)", current_state, sim.max_queue_depth);
+            if current_state == 0 {
+                // In Phase 0 liegen die Adressen und Daten seit einem halben Takt sicher am Bus an
+                let mut addr: u8 = 0;
+                if sim.pin(NET_A0).as_bool() { addr |= 1 << 0; }
+                if sim.pin(NET_A1).as_bool() { addr |= 1 << 1; }
+                if sim.pin(NET_A2).as_bool() { addr |= 1 << 2; }
+                if sim.pin(NET_A3).as_bool() { addr |= 1 << 3; }
+
+                let mut rom_val: u16 = 0;
+                let mut ram_val: u16 = 0;
+                let mut mux_val: u16 = 0;
+                for i in 0..16 {
+                    if sim.pin(NET_ROM_D[i]).as_bool() { rom_val |= 1 << i; }
+                    if sim.pin(NET_RAM_D[i]).as_bool() { ram_val |= 1 << i; }
+                    if sim.pin(NET_MUX_Y[i]).as_bool() { mux_val |= 1 << i; }
+                }
+
+                info!(
+                    "Sequenzer Phase: CQ0 | Addr: {=u8} | ROM: 0x{=u16:04X} | RAM: 0x{=u16:04X} | MUX: 0x{=u16:04X} (Max Queue: {=usize})",
+                    addr, rom_val, ram_val, mux_val, sim.max_queue_depth
+                );
+            } else {
+                info!("Sequenzer Phase: CQ{=u8} (Max Queue: {=usize} Events)", current_state, sim.max_queue_depth);
+            }
             last_state = current_state;
         }
 
         outputs.set_led(q0);
         
-        outputs.d0.set_level(if sim.pin(NET_CLK).as_bool() { Level::High } else { Level::Low });
-        outputs.d1.set_level(if sim.pin(NET_SYNC_ENABLE).as_bool() { Level::High } else { Level::Low });
-        outputs.d2.set_level(if q0 { Level::High } else { Level::Low });
-        outputs.d3.set_level(if q1 { Level::High } else { Level::Low });
-        outputs.d4.set_level(if q2 { Level::High } else { Level::Low });
-        outputs.d5.set_level(if sim.pin(NET_A0).as_bool() { Level::High } else { Level::Low });
-        outputs.d6.set_level(if sim.pin(NET_A1).as_bool() { Level::High } else { Level::Low });
-        outputs.d7.set_level(if sim.pin(NET_A2).as_bool() { Level::High } else { Level::Low });
+        outputs.d0.set_level(if sim.pin(NET_MUX_Y[0]).as_bool() { Level::High } else { Level::Low });
+        outputs.d1.set_level(if sim.pin(NET_MUX_Y[1]).as_bool() { Level::High } else { Level::Low });
+        outputs.d2.set_level(if sim.pin(NET_MUX_Y[2]).as_bool() { Level::High } else { Level::Low });
+        outputs.d3.set_level(if sim.pin(NET_MUX_Y[3]).as_bool() { Level::High } else { Level::Low });
+        outputs.d4.set_level(if sim.pin(NET_MUX_Y[4]).as_bool() { Level::High } else { Level::Low });
+        outputs.d5.set_level(if sim.pin(NET_MUX_Y[5]).as_bool() { Level::High } else { Level::Low });
+        outputs.d6.set_level(if sim.pin(NET_MUX_Y[6]).as_bool() { Level::High } else { Level::Low });
+        outputs.d7.set_level(if sim.pin(NET_MUX_Y[7]).as_bool() { Level::High } else { Level::Low });
+        outputs.a0.set_level(if sim.pin(NET_MUX_Y[8]).as_bool() { Level::High } else { Level::Low });
+        outputs.wr.set_level(if sim.pin(NET_PCF_WR_N).as_bool() { Level::High } else { Level::Low });
+        outputs.reset.set_level(if sim.pin(NET_PCF_RESET_N).as_bool() { Level::High } else { Level::Low });
+        outputs.clk.set_level(if sim.pin(NET_CLK).as_bool() { Level::High } else { Level::Low });
 
         Timer::after_millis(1).await;
     }

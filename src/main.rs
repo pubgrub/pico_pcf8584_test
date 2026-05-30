@@ -31,9 +31,10 @@ async fn main(spawner: Spawner) {
     info!("Starte Logik-Simulator auf dem Pico");
 
     let (inputs, outputs) = split_board(
-        p.PIN_25, p.PIN_26, p.PIN_27,
+        p.PIN_25, p.PIN_27, p.PIN_26, p.PIN_16,
         p.PIN_20, p.PIN_19, p.PIN_18, p.PIN_13,
-        p.PIN_12, p.PIN_11, p.PIN_10, p.PIN_9
+        p.PIN_12, p.PIN_11, p.PIN_10, p.PIN_9,
+        p.PIN_21, p.PIN_8,  p.PIN_7,  p.PIN_6
     );
 
     let mut sim = Simulator::new();
