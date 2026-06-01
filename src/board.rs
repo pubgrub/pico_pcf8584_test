@@ -25,7 +25,7 @@ use crate::circuits::{
     NET_INIT, NET_V_OUT, NET_PCF_PIN,
     NET_A0, NET_A1, NET_A2, NET_A3,
     NET_ROM_D, NET_RAM_D, NET_MUX_Y,
-    NET_PCF_WR_N, NET_PCF_RESET_N
+    NET_PCF_WR_N, NET_PCF_RESET_N, NET_MUX_SELECT
 };
 use crate::simulator::Simulator;
 use crate::types::{LogicLevel, PinId};
@@ -68,7 +68,7 @@ pub struct BoardOutputs<'d> {
     d6: Output<'d>,      // GP10 (MUX Y6)
     d7: Output<'d>,      // GP9  (MUX Y7)
     a0: Output<'d>,      // GP21 (MUX Y8)
-    wr: Output<'d>,      // GP8  (PCF WR_N)
+    wr: Output<'d>,      // GP8  (Start Write Trigger -> HC74 CLK extern)
     reset: Output<'d>,   // GP7  (PCF RESET_N)
     clk: Output<'d>,     // GP6  (Systemtakt für Analyzer)
 }
@@ -108,7 +108,7 @@ pub fn split_board<'d>(
         d7: Output::new(pin_9, Level::Low),
         a0: Output::new(pin_21, Level::Low),
         wr: Output::new(pin_8, Level::High),
-        reset: Output::new(pin_7, Level::High),
+        reset: Output::new(pin_7, Level::High), // Startet auf HIGH für harte, sichtbare Flanke
         clk: Output::new(pin_6, Level::Low),
     };
     (inputs, outputs)
@@ -155,6 +155,10 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
     let mut last_init = inputs.read_init();
     let mut last_v_out = inputs.read_v_out();
     let mut last_pcf = inputs.read_pcf_pin();
+    
+    let mut last_init_time = Instant::now();
+    let mut last_v_out_time = Instant::now();
+
     let mut clk_level = false;
     let mut tick_count = 0;
     let sender = BOARD_EVENTS.sender();
@@ -166,20 +170,23 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
     sender.send(BoardEvent { net: NET_PCF_PIN, level: LogicLevel::from_bool(last_pcf) }).await;
 
     loop {
+        let now = Instant::now();
         let init = inputs.read_init();
         let v_out = inputs.read_v_out();
         let pcf = inputs.read_pcf_pin();
 
-        if init != last_init {
+        if init != last_init && now.duration_since(last_init_time).as_millis() > 50 {
             info!("INIT (GP27) changed: {=bool}", init);
             sender.send(BoardEvent { net: NET_INIT, level: LogicLevel::from_bool(init) }).await;
             last_init = init;
+            last_init_time = now;
         }
 
-        if v_out != last_v_out {
+        if v_out != last_v_out && now.duration_since(last_v_out_time).as_millis() > 50 {
             info!("V_OUT (GP26) changed: {=bool}", v_out);
             sender.send(BoardEvent { net: NET_V_OUT, level: LogicLevel::from_bool(v_out) }).await;
             last_v_out = v_out;
+            last_v_out_time = now;
         }
 
         if pcf != last_pcf {
@@ -189,8 +196,8 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
         }
 
         tick_count += 1;
-        // Jeden 500. Tick (500 * 1 ms = 500 ms) -> Clock toggle
-        if tick_count >= 500 {
+        // Jeden 25. Tick (25 * 5 ms = 125 ms) -> Clock toggle
+        if tick_count >= 25 {
             tick_count = 0;
             clk_level = !clk_level;
             sender
@@ -198,7 +205,7 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
                 .await;
         }
 
-        Timer::after_millis(1).await;
+        Timer::after_millis(5).await;
     }
 }
 
@@ -211,10 +218,19 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
 /// transitions via `defmt`.
 #[embassy_executor::task]
 pub async fn simulator_task(
-    mut sim: Simulator,
+    sim: &'static mut Simulator,
     mut outputs: BoardOutputs<'static>,
 ) {
     let receiver = BOARD_EVENTS.receiver();
+
+    // Software Power-On-Reset (POR) für den PCF8584
+    Timer::after_millis(50).await; // Kurz warten für stabiles Oszillogramm-HIGH
+    info!("POR: Ziehe PCF-Reset (GP7) auf LOW -> Fallende Flanke!");
+    outputs.reset.set_low();
+    Timer::after_millis(200).await;
+    outputs.reset.set_high();
+    info!("POR: PCF-Reset freigegeben (HIGH). Starte Maschinen-Schleife.");
+
     let start = Instant::now();
     let mut last_state: u8 = u8::MAX;
 
@@ -270,10 +286,14 @@ pub async fn simulator_task(
                     if sim.pin(NET_RAM_D[i]).as_bool() { ram_val |= 1 << i; }
                     if sim.pin(NET_MUX_Y[i]).as_bool() { mux_val |= 1 << i; }
                 }
+                
+                let sel = sim.pin(NET_MUX_SELECT).as_bool();
+                let init_pin = sim.pin(NET_INIT).as_bool();
+                let vout_pin = sim.pin(NET_V_OUT).as_bool();
 
                 info!(
-                    "Sequenzer Phase: CQ0 | Addr: {=u8} | ROM: 0x{=u16:04X} | RAM: 0x{=u16:04X} | MUX: 0x{=u16:04X} (Max Queue: {=usize})",
-                    addr, rom_val, ram_val, mux_val, sim.max_queue_depth
+                    "Sequenzer Phase: CQ0 | Addr: {=u8} | SEL: {=bool} (Init: {=bool}, V_Out: {=bool}) | ROM: 0x{=u16:04X} | RAM: 0x{=u16:04X} | MUX: 0x{=u16:04X} (Max Queue: {=usize})",
+                    addr, sel, init_pin, vout_pin, rom_val, ram_val, mux_val, sim.max_queue_depth
                 );
             } else {
                 info!("Sequenzer Phase: CQ{=u8} (Max Queue: {=usize} Events)", current_state, sim.max_queue_depth);
@@ -296,6 +316,6 @@ pub async fn simulator_task(
         outputs.reset.set_level(if sim.pin(NET_PCF_RESET_N).as_bool() { Level::High } else { Level::Low });
         outputs.clk.set_level(if sim.pin(NET_CLK).as_bool() { Level::High } else { Level::Low });
 
-        Timer::after_millis(1).await;
+        Timer::after_millis(5).await;
     }
 }

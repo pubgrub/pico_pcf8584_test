@@ -51,6 +51,21 @@ pub const NET_A0: PinId = 38;
 pub const NET_A1: PinId = 39;
 pub const NET_A2: PinId = 40;
 pub const NET_A3: PinId = 41;
+pub const NET_A4: PinId = 94;
+pub const NET_A5: PinId = 95;
+pub const NET_A6: PinId = 96;
+pub const NET_A7: PinId = 97;
+
+// Neue Netze für den gespaltenen Adress-Zähler (16-Wörter Block)
+pub const NET_C4: PinId = 98;
+pub const NET_C5: PinId = 99;
+pub const NET_C6: PinId = 100;
+pub const NET_C7: PinId = 101;
+pub const NET_F4: PinId = 102;
+pub const NET_F5: PinId = 103;
+pub const NET_F6: PinId = 104;
+pub const NET_F7: PinId = 105;
+pub const NET_FRAME_CLK: PinId = 106;
 
 // Phase 4 Daten-Netze
 pub const NET_ROM_D: [PinId; 16] = [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57];
@@ -62,6 +77,8 @@ pub const NET_BIT15: PinId = NET_MUX_Y[15];
 
 pub const NET_PCF_WR_N: PinId = 90;
 pub const NET_PCF_RESET_N: PinId = 91;
+pub const NET_MUX_SELECT: PinId = 92;
+pub const NET_HC74_3_QN: PinId = 93;
 
 // 1 ns Simulation = 10 ms Echtzeit (entspricht 10 MHz Takt bei 1 s Echzeit-Periode)
 pub const REAL_MS_PER_SIM_NS: u64 = 1;
@@ -102,8 +119,23 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     sim.set_pin_immediate(NET_A1, LogicLevel::Low)?;
     sim.set_pin_immediate(NET_A2, LogicLevel::Low)?;
     sim.set_pin_immediate(NET_A3, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_A4, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_A5, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_A6, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_A7, LogicLevel::Low)?;
+    
+    sim.set_pin_immediate(NET_C4, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_C5, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_C6, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_C7, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_F4, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_F5, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_F6, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_F7, LogicLevel::Low)?;
+    sim.set_pin_immediate(NET_FRAME_CLK, LogicLevel::Low)?;
     sim.set_pin_immediate(NET_PCF_WR_N, LogicLevel::High)?; // invertiertes WR_AND
-    sim.set_pin_immediate(NET_PCF_RESET_N, LogicLevel::High)?; // invertierter Start-Pulse
+    sim.set_pin_immediate(NET_PCF_RESET_N, LogicLevel::High)?; // Dauerhaft HIGH (Software-POR in board.rs)
+    sim.set_pin_immediate(NET_MUX_SELECT, LogicLevel::Low)?;
 
     // Start-Frontend: ODER-Verknüpfung von Init und V_Out
     sim.add_chip(Gate::new2(
@@ -182,6 +214,19 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         NET_VCC,          // CLR_N fest auf HIGH
         NET_SYNC_ENABLE,  // Q-Ausgang
         NET_HC74_2_QN,    // /Q-Ausgang (nicht verwendet)
+        HC74_CLK_TO_Q_NS,
+        HC74_ASYNC_TO_Q_NS,
+    ))?;
+
+    // MUX-Quellen-Speicher (HC74_3)
+    // Speichert den Zustand von NET_INIT in dem Moment, in dem ein Taster (NET_START_OR) gedrückt wird
+    sim.add_chip(Hc74::new(
+        NET_INIT,         // D
+        NET_START_OR,     // CLK (Die steigende Flanke beim Drücken triggert den Latch)
+        NET_VCC,          // PRE_N fest auf HIGH
+        NET_VCC,          // CLR_N fest auf HIGH
+        NET_MUX_SELECT,   // Q-Ausgang -> Geht an die Multiplexer
+        NET_HC74_3_QN,    // /Q-Ausgang (nicht verwendet)
         HC74_CLK_TO_Q_NS,
         HC74_ASYNC_TO_Q_NS,
     ))?;
@@ -278,6 +323,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         NET_HC393_CLK,
     ))?;
 
+    // Bank 1 (Sub-Zähler): Zählt von 0 bis 15 (Für den 16-Wörter-Block)
     sim.add_chip(Hc393Section::new(
         NET_HC393_CLK,      // CLK
         NET_START_PULSE,    // Master Reset durch Startpuls
@@ -285,10 +331,49 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         HC393_CLK_TO_Q0_NS, HC393_RIPPLE_STAGE_NS,
     ))?;
 
+    // Bank 2 (Kaskade für ROM): Wird bei fallender Flanke von A3 (Überlauf) weitergeschaltet
+    sim.add_chip(Hc393Section::new(
+        NET_A3,             // CLK (Ripple von der ersten Stufe Bank 1)
+        NET_START_PULSE,    // Master Reset durch Startpuls
+        NET_C4, NET_C5, NET_C6, NET_C7, 
+        HC393_CLK_TO_Q0_NS, HC393_RIPPLE_STAGE_NS,
+    ))?;
+
+    // Self-Timed Frame Clock für das RAM
+    // Taktet den Frame-Zähler bei der fallenden Flanke von ENABLE_FF_Q (Maschine stoppt),
+    // aber NUR, wenn wir im RAM-Modus sind (HC74_3_QN ist HIGH).
+    sim.add_chip(Gate::new2(
+        GateKind::And2,
+        DELAY_AND2_NS,
+        NET_ENABLE_FF_Q,
+        NET_HC74_3_QN,
+        NET_FRAME_CLK,
+    ))?;
+
+    // Bank 3 (Frame-Rotations-Zähler für RAM): Wird durch den Abschluss eines Frames getaktet!
+    sim.add_chip(Hc393Section::new(
+        NET_FRAME_CLK,      // CLK (fällt ab, sobald das EOR-Flag die Maschine stoppt)
+        NET_INIT,           // Reset, wenn die ROM Init-Sequenz gespielt wird!
+        NET_F4, NET_F5, NET_F6, NET_F7, 
+        HC393_CLK_TO_Q0_NS, HC393_RIPPLE_STAGE_NS,
+    ))?;
+
+    // MUX für die Adress-Bits A4, A5, A6, A7 (Trennung von RAM und ROM Counter)
+    sim.add_chip(Hc157::new(
+        NET_GND, // Enable_N low
+        NET_MUX_SELECT, // Select (HIGH -> Rom, LOW -> Ram)
+        [NET_F4, NET_F5, NET_F6, NET_F7], // A = MUX_SELECT LOW (RAM Frame Counter)
+        [NET_C4, NET_C5, NET_C6, NET_C7], // B = MUX_SELECT HIGH (ROM Kaskade)
+        [NET_A4, NET_A5, NET_A6, NET_A7],
+        HC157_DATA_TO_Y_NS,
+        HC157_ENABLE_TO_Y_NS,
+        HC157_SELECT_TO_Y_NS,
+    ))?;
+
     // --- Phase 4: Speicher und Multiplexer ---
 
     use crate::chips::{At28c256, Hm62256, Hc157};
-    use crate::chips::{AT28C256_T_ACC_NS, HM62256_T_AA_NS, HM62256_T_WP_NS, HM62256_WORDS};
+    use crate::chips::{AT28C256_T_ACC_NS, HM62256_T_AA_NS, HM62256_T_WP_NS};
     use crate::chips::hc157::{HC157_DATA_TO_Y_NS, HC157_ENABLE_TO_Y_NS, HC157_SELECT_TO_Y_NS};
 
     const fn encode_word(data: u8, a0: bool, pin_needed: bool, eor: bool) -> u16 {
@@ -298,33 +383,92 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
             | ((eor as u16) << 15)
     }
 
-    // Echte PCF8584-Initialisierungssequenz für das ROM
+    // Echte PCF8584 + VK16K33 Initialisierungssequenz für das ROM
     pub static TEST_ROM_DATA: [u16; 256] = {
         let mut rom = [0; 256];
-        rom[0] = encode_word(0x80, true, false, false);
-        rom[1] = encode_word(0x14, false, false, false);
-        rom[2] = encode_word(0xA0, true, false, false);
-        rom[3] = encode_word(0xA0, false, false, false);
-        rom[4] = encode_word(0xC1, true, false, true);
+        let mut i = 0;
+
+        // PCF8584 Eigen-Initialisierung
+        rom[i] = encode_word(0x80, true, false, false); i += 1;
+        rom[i] = encode_word(0x14, false, false, false); i += 1;
+        rom[i] = encode_word(0xA0, true, false, false); i += 1;
+        rom[i] = encode_word(0x1C, false, false, false); i += 1;
+        rom[i] = encode_word(0xC9, true, false, false); i += 1;
+
+        // --- VK16K33 Modul 0 (I2C-Write-Adresse: 0xE0) ---
+        // Befehl: Oscillator ON (0x21)
+        rom[i] = encode_word(0xE0, false, false, false); i += 1; 
+        rom[i] = encode_word(0xCD, true, true, false); i += 1;   
+        rom[i] = encode_word(0x21, false, true, false); i += 1;  
+        rom[i] = encode_word(0xCB, true, false, false); i += 1;  
+
+        // Display-RAM leeren (Blitz-Clear mit Auto-Increment: 1 Pointer, 8x Data 0x00 für 4 Ziffern)
+        rom[i] = encode_word(0xE0, false, false, false); i += 1; 
+        rom[i] = encode_word(0xCD, true, true, false); i += 1;  
+        rom[i] = encode_word(0x00, false, true, false); i += 1; // Speicherpointer auf Beginn (0x00)
+        let mut j = 0;
+        while j < 8 {
+            rom[i] = encode_word(0x00, false, true, false); i += 1; // 8x 0x00 für die 4 echten Display-Segmente
+            j += 1;
+        }
+        rom[i] = encode_word(0xCB, true, false, false); i += 1; // STOP
+
+        // Befehl: Helligkeit / Dimming (0xE8)
+        rom[i] = encode_word(0xE0, false, false, false); i += 1; 
+        rom[i] = encode_word(0xCD, true, true, false); i += 1;   
+        rom[i] = encode_word(0xE8, false, true, false); i += 1;  
+        rom[i] = encode_word(0xCB, true, false, false); i += 1;  
+
+        // Befehl: Display ON, Blinken aus (0x81)
+        rom[i] = encode_word(0xE0, false, false, false); i += 1; 
+        rom[i] = encode_word(0xCD, true, true, false); i += 1;   
+        rom[i] = encode_word(0x81, false, true, false); i += 1;  
+        rom[i] = encode_word(0xCB, true, false, true);   // STOP + EOR (Maschine stoppt!)
+
+        // Gesamtgröße ROM liegt hiermit bei 5(PCF) + 4(OSC) + 19(CLEAR) + 4(DIM) + 4(ON) = 36 Wörter. Passt perfekt.
+
         rom
     };
 
-    // Echtes Video-Out Dummy-Bild für das RAM
+    // Echtes Video-Out Dummy-Bild für das RAM: Blockweises Rotieren durch 4 Frames (16-Wörter-Blöcke)
     pub const TEST_RAM_DATA: [u16; 256] = {
         let mut ram = [0; 256];
-        ram[0] = encode_word(0xA0, false, false, false);
-        ram[1] = encode_word(0xB1, true, true, false);
-        ram[2] = encode_word(0xC2, true, true, false);
-        ram[3] = encode_word(0xD3, true, true, false);
-        ram[4] = encode_word(0xE4, true, true, false);
-        ram[5] = encode_word(0xF5, true, true, false);
-        ram[6] = encode_word(0x01, true, true, false);
-        ram[7] = encode_word(0x00, false, false, true);
+        // 14-Segment Hex-Codes für 1..4, 5..8, A..D, a..d
+        let chars: [u16; 16] = [
+            0x0006, 0x00DB, 0x008F, 0x00E6, // 1, 2, 3, 4
+            0x00ED, 0x00FD, 0x0007, 0x00FF, // 5, 6, 7, 8
+            0x00F7, 0x128F, 0x0039, 0x120F, // A, B, C, D
+            0x1058, 0x207C, 0x00D8, 0x005E, // a, b, c, d
+        ];
+        let mut block = 0;
+        while block < 16 { // Nutze alle 16 Blöcke des 4-Bit-Zählers aus, kachel die 4 Bilder!
+            let base = block * 16;
+            let display_frame = block % 4; // wiederhole die 4 Frames reihum
+
+            ram[base + 0] = encode_word(0xE0, false, false, false); // S0 = Ziel-Slave-Adresse (Modul 0)
+            ram[base + 1] = encode_word(0xCD, true, true, false);   // S1 = START. Wait!
+            ram[base + 2] = encode_word(0x00, false, true, false);  // S0 = RAM Pointer immer auf 0x00. Wait!
+            
+            // Alle 4 Ziffern = 8 Datenbytes (mit Auto-Increment in einem I2C-Rutsch schreiben)
+            let mut c = 0;
+            while c < 4 {
+                let data = chars[display_frame * 4 + c];
+                ram[base + 3 + c * 2] = encode_word((data & 0xFF) as u8, false, true, false); // Data Low
+                ram[base + 4 + c * 2] = encode_word((data >> 8) as u8, false, true, false);   // Data High
+                c += 1;
+            }
+            
+            // base + 3 bis base + 10 sind jetzt mit Daten belegt. Das letzte Daten-Byte löst den EOR aus.
+            ram[base + 11] = encode_word(0xCB, true, false, true);   // S1 = STOP + EOR (Maschine stoppt)
+            // Wörter 12 bis 15 bleiben im Block leer.
+            
+            block += 1;
+        }
         ram
     };
 
     sim.add_chip(At28c256::new(
-        [NET_A0, NET_A1, NET_A2, NET_A3, NET_GND, NET_GND, NET_GND, NET_GND],
+        [NET_A0, NET_A1, NET_A2, NET_A3, NET_A4, NET_A5, NET_A6, NET_A7],
         NET_ROM_D,
         NET_GND, // CS_N aktiv
         NET_GND, // OE_N aktiv
@@ -333,7 +477,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     sim.add_chip(Hm62256::new(
-        [NET_A0, NET_A1, NET_A2, NET_A3, NET_GND, NET_GND, NET_GND, NET_GND],
+        [NET_A0, NET_A1, NET_A2, NET_A3, NET_A4, NET_A5, NET_A6, NET_A7],
         NET_RAM_D,
         NET_GND, // CS_N aktiv
         NET_GND, // OE_N aktiv
@@ -347,7 +491,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     for i in 0..4 {
         sim.add_chip(Hc157::new(
             NET_GND, // Enable_N low
-            NET_INIT, // Select (Init=HIGH -> Rom, LOW -> Ram)
+            NET_MUX_SELECT, // Select (Gespeichertes Init=HIGH -> Rom, LOW -> Ram)
             [NET_RAM_D[i*4], NET_RAM_D[i*4+1], NET_RAM_D[i*4+2], NET_RAM_D[i*4+3]], // A = Init LOW
             [NET_ROM_D[i*4], NET_ROM_D[i*4+1], NET_ROM_D[i*4+2], NET_ROM_D[i*4+3]], // B = Init HIGH
             [NET_MUX_Y[i*4], NET_MUX_Y[i*4+1], NET_MUX_Y[i*4+2], NET_MUX_Y[i*4+3]],
@@ -367,19 +511,16 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         NET_STOP_NAND,
     ))?;
 
-    // PCF8584 Invertierungen
+    // PCF8584 /WR Invertierung (Active-LOW)
     sim.add_chip(Gate::new1(
         GateKind::Not,
         DELAY_NOT_NS,
         NET_WR_AND,
         NET_PCF_WR_N,
     ))?;
-    sim.add_chip(Gate::new1(
-        GateKind::Not,
-        DELAY_NOT_NS,
-        NET_START_PULSE,
-        NET_PCF_RESET_N,
-    ))?;
+
+    // PCF_RESET_N wird nun als Software-POR out-of-band in board.rs erledigt!
+    // Der Simulations-Pin NET_PCF_RESET_N bleibt dauerhaft auf HIGH.
 
     sim.initialize_chips()?;
     sim.run_until(0)?;

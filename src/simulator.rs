@@ -28,7 +28,7 @@ pub struct Simulator {
 }
 
 impl Simulator {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             now: 0,
             seq_counter: 0,
