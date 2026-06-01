@@ -173,6 +173,10 @@ impl Simulator {
             let event = self.events.pop().expect("peek said some, pop must succeed");
             self.now = event.time;
 
+            // Überlaufschutz für das Transport-Delay-Modell der Gatter:
+            // Da Gatter stur jede neue Auswertung in die Zukunft einplanen, 
+            // fangen wir redundante Zustandswechsel (0-ns "Geisterflanken") hier ab, 
+            // bevor sie das physische Netz verändern.
             if self.pin(event.pin) == event.value {
                 continue;
             }

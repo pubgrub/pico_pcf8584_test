@@ -138,6 +138,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     sim.set_pin_immediate(NET_MUX_SELECT, LogicLevel::Low)?;
 
     // Start-Frontend: ODER-Verknüpfung von Init und V_Out
+    // Hardware: 1/4 von 74HC32 (Quad 2-Input OR)
     sim.add_chip(Gate::new2(
         GateKind::Or2,
         DELAY_OR2_NS,
@@ -147,6 +148,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Pulsformer: 3 Inverter in Reihe für eine definierte Verzögerung (3 * 15ns = 45ns)
+    // Hardware: 3/6 von 74HC04 (Hex Inverter)
     sim.add_chip(Gate::new1(
         GateKind::Not,
         DELAY_NOT_NS,
@@ -167,6 +169,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Pulsformer: AND-Gatter kombiniert Ursprung und invertiert-verzögertes Signal zu Puls
+    // Hardware: 1/4 von 74HC08 (Quad 2-Input AND)
     sim.add_chip(Gate::new2(
         GateKind::And2,
         DELAY_AND2_NS,
@@ -176,6 +179,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Inverter für das Set-Signal zum /PRE Eingang des Flip-Flops
+    // Hardware: 1/6 von 74HC04 (Hex Inverter) - Wandelt positiven in Active-LOW Puls
     sim.add_chip(Gate::new1(
         GateKind::Not,
         DELAY_NOT_NS,
@@ -187,6 +191,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     use crate::chips::Hc4017;
 
     // Start-/Freigabelatch (HC74_1)
+    // Hardware: 1/2 von 74HC74 (Dual D-Type Flip-Flop)
     sim.add_chip(Hc74::new(
         NET_GND,          // D irrelevant, auf GND
         NET_GND,          // CLK irrelevant, auf GND
@@ -199,6 +204,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Inverter für das Latch-basierte Clock-Gating
+    // Hardware: 1/6 von 74HC04 (Hex Inverter) - Verhindert Race Conditions
     sim.add_chip(Gate::new1(
         GateKind::Not,
         DELAY_NOT_NS,
@@ -207,6 +213,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Synchronisations-Latch (HC74_2)
+    // Hardware: 1/2 von 74HC74 (Dual D-Type Flip-Flop)
     sim.add_chip(Hc74::new(
         NET_ENABLE_FF_Q,  // D
         NET_CLK_INV,      // CLK (Invertierter Systemtakt! Schaltet bei fallender Flanke von CLK)
@@ -219,6 +226,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // MUX-Quellen-Speicher (HC74_3)
+    // Hardware: 1/2 von 74HC74 (Achtung: Erfordert physisch einen ZWEITEN IC auf dem Steckbrett)
     // Speichert den Zustand von NET_INIT in dem Moment, in dem ein Taster (NET_START_OR) gedrückt wird
     sim.add_chip(Hc74::new(
         NET_INIT,         // D
@@ -232,6 +240,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Taktfreigabe: Clock Enable (CKEN) für den HC4017 (Active LOW)
+    // Hardware: 1/4 von 74HC00 (Quad 2-Input NAND)
     // Wenn SYNC_ENABLE und INC_OK High sind, wird CKEN Low (Takt-Freigabe erteilt).
     sim.add_chip(Gate::new2(
         GateKind::Nand2,
@@ -242,6 +251,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // HC4017 Reset-Gatter (OR aus start_pulse und Phase 4 / CQ3)
+    // Hardware: 1/4 von 74HC32 (Quad 2-Input OR)
     sim.add_chip(Gate::new2(
         GateKind::Or2,
         DELAY_OR2_NS,
@@ -251,6 +261,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Sequenzer (HC4017)
+    // Hardware: 1x 74HC4017 (Decade Counter/Divider)
     sim.add_chip(Hc4017::new(
         NET_CLK,           // CLK (direkt am ungestörten Systemtakt)
         NET_HC4017_CKEN,   // CKEN (NAND-Logik-Gatter steuert Freigabe)
@@ -269,6 +280,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     // --- Phase 3: Ablaufsteuerung und Zähler ---
 
     // WR_AND = CQ0 AND sync_enable
+    // Hardware: 1/4 von 74HC08 (Quad 2-Input AND)
     sim.add_chip(Gate::new2(
         GateKind::And2,
         DELAY_AND2_NS,
@@ -278,6 +290,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // PIN_NAND = NAND(PCF_PIN, BIT9)
+    // Hardware: 1/4 von 74HC00 (Quad 2-Input NAND)
     sim.add_chip(Gate::new2(
         GateKind::Nand2,
         DELAY_NAND2_NS,
@@ -287,6 +300,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // PIN_OK_AND = AND(CQ1, PIN_NAND_OUT)
+    // Hardware: 1/4 von 74HC08 (Quad 2-Input AND)
     sim.add_chip(Gate::new2(
         GateKind::And2,
         DELAY_AND2_NS,
@@ -296,6 +310,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // INC_OK Logik (Oder-Kette aus: WR_AND, PIN_OK_AND, CQ2)
+    // Hardware: 2/4 von 74HC32 (Quad 2-Input OR)
     sim.add_chip(Gate::new2(
         GateKind::Or2,
         DELAY_OR2_NS,
@@ -316,6 +331,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     use crate::chips::Hc393Section;
 
     // Inverter vor INC-Eingang: Zählt am Anfang von CQ2 (bei fallender Flanke durch den Inverter)
+    // Hardware: 1/6 von 74HC04 (Hex Inverter)
     sim.add_chip(Gate::new1(
         GateKind::Not,
         DELAY_NOT_NS,
@@ -324,6 +340,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Bank 1 (Sub-Zähler): Zählt von 0 bis 15 (Für den 16-Wörter-Block)
+    // Hardware: 1/2 von 74HC393 (Dual 4-Bit Binary Counter)
     sim.add_chip(Hc393Section::new(
         NET_HC393_CLK,      // CLK
         NET_START_PULSE,    // Master Reset durch Startpuls
@@ -332,6 +349,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // Bank 2 (Kaskade für ROM): Wird bei fallender Flanke von A3 (Überlauf) weitergeschaltet
+    // Hardware: 1/2 von 74HC393 (Zweite Hälfte des selben Chips)
     sim.add_chip(Hc393Section::new(
         NET_A3,             // CLK (Ripple von der ersten Stufe Bank 1)
         NET_START_PULSE,    // Master Reset durch Startpuls
@@ -339,7 +357,9 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         HC393_CLK_TO_Q0_NS, HC393_RIPPLE_STAGE_NS,
     ))?;
 
-    // Self-Timed Frame Clock für das RAM
+    // [SIMULATION ONLY] Self-Timed Frame Clock für das RAM
+    // Hardware-Bemerkung: Lässt sich bei Bedarf mit einem ODER/UND Netz
+    // aufbauen, aber normal rotiert hier ein Controller die Register.
     // Taktet den Frame-Zähler bei der fallenden Flanke von ENABLE_FF_Q (Maschine stoppt),
     // aber NUR, wenn wir im RAM-Modus sind (HC74_3_QN ist HIGH).
     sim.add_chip(Gate::new2(
@@ -350,7 +370,8 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         NET_FRAME_CLK,
     ))?;
 
-    // Bank 3 (Frame-Rotations-Zähler für RAM): Wird durch den Abschluss eines Frames getaktet!
+    // [SIMULATION ONLY] Bank 3 (Frame-Rotations-Zähler für RAM)
+    // Hardware-Bemerkung: Bräuchte physisch einen DRITTEN Zähler-Chip auf der Platine.
     sim.add_chip(Hc393Section::new(
         NET_FRAME_CLK,      // CLK (fällt ab, sobald das EOR-Flag die Maschine stoppt)
         NET_INIT,           // Reset, wenn die ROM Init-Sequenz gespielt wird!
@@ -358,7 +379,8 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
         HC393_CLK_TO_Q0_NS, HC393_RIPPLE_STAGE_NS,
     ))?;
 
-    // MUX für die Adress-Bits A4, A5, A6, A7 (Trennung von RAM und ROM Counter)
+    // [SIMULATION ONLY] MUX für Adress-Bits A4, A5, A6, A7 (Trennung RAM/ROM Counter)
+    // Hardware-Bemerkung: ZUSÄTZLICHER 74HC157 Multiplexer auf Breadboard nötig.
     sim.add_chip(Hc157::new(
         NET_GND, // Enable_N low
         NET_MUX_SELECT, // Select (HIGH -> Rom, LOW -> Ram)
@@ -488,6 +510,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // 4 Stück 4-Bit-Multiplexer kaskadieren, um die vollen 16 Bit durchzuschalten
+    // Hardware: 4x 74HC157 (Quad 2-Input Multiplexer)
     for i in 0..4 {
         sim.add_chip(Hc157::new(
             NET_GND, // Enable_N low
@@ -503,6 +526,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
 
     // STOP-Bedingung
     // STOP_NAND = NAND(WR_AND, BIT15)
+    // Hardware: 1/4 von 74HC00 (Quad 2-Input NAND)
     sim.add_chip(Gate::new2(
         GateKind::Nand2,
         DELAY_NAND2_NS,
@@ -512,6 +536,7 @@ pub fn build_demo_circuit(sim: &mut Simulator) -> Result<(), SimError> {
     ))?;
 
     // PCF8584 /WR Invertierung (Active-LOW)
+    // Hardware: 1/6 von 74HC04 (Hex Inverter)
     sim.add_chip(Gate::new1(
         GateKind::Not,
         DELAY_NOT_NS,

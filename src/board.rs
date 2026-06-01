@@ -163,7 +163,7 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
     let mut tick_count = 0;
     let sender = BOARD_EVENTS.sender();
 
-    // Blindfleck-Fix: Wir senden beim Start direkt einmal die echten physikalischen Pegel
+    // [SIMULATION ONLY] Blindfleck-Fix: Wir senden beim Start direkt einmal die echten physikalischen Pegel
     // der Peripherie an den Simulator, damit Hard- und Software von Anfang an synchron sind.
     sender.send(BoardEvent { net: NET_INIT, level: LogicLevel::from_bool(last_init) }).await;
     sender.send(BoardEvent { net: NET_V_OUT, level: LogicLevel::from_bool(last_v_out) }).await;
@@ -175,6 +175,9 @@ pub async fn board_input_task(inputs: BoardInputs<'static>) {
         let v_out = inputs.read_v_out();
         let pcf = inputs.read_pcf_pin();
 
+        // [SIMULATION ONLY] Software-Entprellung (Debouncing)
+        // Reale Taster würden mechanisch federn. Auf der Platine ist hierfür ein HW-Debouncer
+        // (RC-Glied + Schmitt-Trigger) nötig. In der Simulation ignorieren wir Wackler.
         if init != last_init && now.duration_since(last_init_time).as_millis() > 50 {
             info!("INIT (GP27) changed: {=bool}", init);
             sender.send(BoardEvent { net: NET_INIT, level: LogicLevel::from_bool(init) }).await;
@@ -223,7 +226,8 @@ pub async fn simulator_task(
 ) {
     let receiver = BOARD_EVENTS.receiver();
 
-    // Software Power-On-Reset (POR) für den PCF8584
+    // [SIMULATION ONLY] Software Power-On-Reset (POR) für den PCF8584
+    // Auf der echten Platine muss das über ein analoges RC-Glied am PCF8584 gelöst werden.
     Timer::after_millis(50).await; // Kurz warten für stabiles Oszillogramm-HIGH
     info!("POR: Ziehe PCF-Reset (GP7) auf LOW -> Fallende Flanke!");
     outputs.reset.set_low();

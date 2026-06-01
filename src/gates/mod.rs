@@ -116,6 +116,13 @@ impl Chip for Gate {
 
         let new_value = self.kind.eval(&input_values[..self.input_count]);
 
+        // ---------------------------------------------------------------------
+        // Lektion: Transport-Delay statt Inertial-Delay (Die "Gatter-Todesfalle")
+        // Wir verzichten bewusst auf `if new_value != old_value`! 
+        // Würden wir redundante Werte blockieren, verschluckt das Gatter bei 
+        // synchronen Eingangsflanken das rettende Korrektur-Event für die Queue 
+        // und das System friert ein. Die Filterung geschieht sicher in simulator.rs.
+        // ---------------------------------------------------------------------
         ctx.schedule_rel(self.delay_ns, self.output, new_value)?;
 
         Ok(())
