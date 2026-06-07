@@ -90,7 +90,7 @@
 	(footprint "Package_DIP:DIP-14_W7.62mm"
 		(layer "F.Cu")
 		(uuid "06e5b72e-ddf9-4873-803f-0370d1767de5")
-		(at 62.88 79.26)
+		(at 43.5 97.96)
 		(descr "14-lead though-hole mounted DIP package, row spacing 7.62mm (300 mils)")
 		(tags "THT DIP DIL PDIP 2.54mm 7.62mm 300mil")
 		(property "Reference" "HC32_1"
@@ -311,7 +311,7 @@
 			)
 		)
 		(point
-			(at 66.69 86.88)
+			(at 47.31 105.58)
 			(size 1.27)
 			(layer "F.Fab")
 			(uuid "1f75dfd2-a305-4727-931c-f3f03c6c13b1")

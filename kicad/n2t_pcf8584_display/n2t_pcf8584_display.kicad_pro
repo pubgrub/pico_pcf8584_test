@@ -646,14 +646,9 @@
         "filename": "n2t_pcf8584_display.kicad_sch",
         "name": "Root",
         "uuid": "186ea0ec-9ec8-4941-9fca-ead3e630f754"
-      },
-      {
-        "filename": "untitled.kicad_sch",
-        "name": "Untitled",
-        "uuid": "b52daa74-fc4a-46ef-b505-37d3f8f49d36"
       }
     ],
-    "used_designators": "",
+    "used_designators": "C9,#FLG1-2,PC_Address1,U3,J1-2,HC377_2-3,#PWR19,#PWR32,#PWR34,#PWR60-63,Conn_A_Register1",
     "variants": []
   },
   "sheets": [
@@ -662,8 +657,20 @@
       "Root"
     ],
     [
-      "b52daa74-fc4a-46ef-b505-37d3f8f49d36",
-      "Untitled"
+      "7f36d70d-f788-4308-8189-933bc52d85f0",
+      "Base_RAM_Address_Buffer"
+    ],
+    [
+      "b7020cc3-7133-423b-bccb-9bbdaa595050",
+      "Memory Address Selection"
+    ],
+    [
+      "c8a007df-49fd-4c63-a09d-b97058b0936b",
+      "Memory Data Selection"
+    ],
+    [
+      "f072bdfc-9ac5-4534-961a-96efdef340f6",
+      "V_out Generation"
     ]
   ],
   "text_variables": {},
