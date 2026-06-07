@@ -1,0 +1,31 @@
+# Refactor commits log
+# Format: <NNN> <short-descriptive-name>
+# Numbers are zero-padded and monotonically increasing.
+# QUESTIONS: blocks pause the refactor pending project-owner answers.
+
+001 add-commits-txt
+002 add-migration-md-skeleton
+003 move-logiclevel-default-to-types
+004 move-hc393-timing-into-chip
+005 relocate-hc393-timing-constants
+006 relocate-hc74-timing-constants
+007 relocate-hc4017-timing-constants
+008 relocate-hc157-timing-constants
+009 relocate-gate-delay-constants
+010 add-chip-trait-scaffolding
+011 impl-chip-for-hc393
+012 add-anychip-storage-and-chipcontext-impl  # NOTE: only storage actually landed; ChipContext impl missing
+013 add-missing-chipcontext-impl  # NOTE: log-only, no code landed; real impl is in 014
+014 actually-add-chipcontext-impl
+015 actually-impl-chip-for-hc393  # the 011 commit only landed imports; real impl is here
+016 remove-duplicate-hc157-constants-from-timing  # 008 left duplicates in both files
+017 impl-chip-for-hc74
+018 impl-chip-for-hc157
+019 impl-chip-for-hc4017
+020 impl-chip-for-gate
+021 impl-chip-for-anychip
+022 rename-pin-constants-to-net
+023 add-chipid-and-chiplistfull-to-types
+024 implement-evaluate-chip-dispatch
+025 migrate-hc4017-to-dynamic-dispatch
+026 migrate-hc74-to-dynamic-dispatch

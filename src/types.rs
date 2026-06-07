@@ -8,24 +8,16 @@ use core::cmp::Ordering;
 
 pub type TimeNs = u64;
 pub type PinId = usize;
-pub type GateId = usize;
-pub type FfId = usize;
-pub type Counter393Id = usize;
-pub type Counter4017Id = usize;
-pub type Mux157Id = usize;
+pub type ChipId = usize;
 
-pub const MAX_PINS: usize = 64;
-pub const MAX_GATES: usize = 32;
-pub const MAX_EVENTS: usize = 256;
-pub const MAX_FANOUT: usize = 8;
+pub const MAX_PINS: usize = 128;
+pub const MAX_EVENTS: usize = 1024;
+pub const MAX_FANOUT: usize = 32;
 pub const MAX_GATE_INPUTS: usize = 4;
-pub const MAX_FFS: usize = 8;
-pub const MAX_393: usize = 4;
-pub const MAX_4017: usize = 4;
-pub const MAX_157: usize = 4;
+pub const MAX_CHIPS: usize = 32;
 
 // Logic Level
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LogicLevel {
     Low,
     High,
@@ -97,11 +89,8 @@ impl PinState {
 // SimError
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimError {
-    GateListFull,
     EventQueueFull,
     FanoutFull,
     InvalidPin,
-    CounterListFull,
-    Counter4017ListFull,
-    Mux157ListFull,
+    ChipListFull,
 }

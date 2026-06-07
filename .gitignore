@@ -1,3 +1,11 @@
 /target
-.github/prompts/plan-pcf8584BusSimulation.prompt.md
-datasheets/74HC393.PDF
+.github/prompts
+datasheets
+/merge
+SYSPROMPT.md
+MIGRATION.md
+DEEPCODE.md
+CIRCUIT.md
+CIRCUIT_PLAN.md
+docs/archive/main.rs.copy_no_queue
+Cargo.lock
