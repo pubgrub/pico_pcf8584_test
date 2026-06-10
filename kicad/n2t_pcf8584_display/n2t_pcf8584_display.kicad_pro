@@ -648,7 +648,7 @@
         "uuid": "186ea0ec-9ec8-4941-9fca-ead3e630f754"
       }
     ],
-    "used_designators": "C9,#FLG1-2,PC_Address1,U3,J1-2,HC377_2-3,#PWR19,#PWR32,#PWR34,#PWR60-63,Conn_A_Register1",
+    "used_designators": "",
     "variants": []
   },
   "sheets": [
