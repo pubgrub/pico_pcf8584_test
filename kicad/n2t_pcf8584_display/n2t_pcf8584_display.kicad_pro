@@ -646,9 +646,14 @@
         "filename": "n2t_pcf8584_display.kicad_sch",
         "name": "Root",
         "uuid": "186ea0ec-9ec8-4941-9fca-ead3e630f754"
+      },
+      {
+        "filename": "ram-display-test.kicad_sch",
+        "name": "RAM-Display-Test",
+        "uuid": "75df5034-f39c-4fc1-a0b5-53d996c75311"
       }
     ],
-    "used_designators": "",
+    "used_designators": "U3-7,A1",
     "variants": []
   },
   "sheets": [
@@ -671,6 +676,10 @@
     [
       "f072bdfc-9ac5-4534-961a-96efdef340f6",
       "V_out Generation"
+    ],
+    [
+      "75df5034-f39c-4fc1-a0b5-53d996c75311",
+      "RAM-Display-Test"
     ]
   ],
   "text_variables": {},
